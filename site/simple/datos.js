@@ -42,6 +42,14 @@
   const projectePorProfe = { 10: { 'Ermengol': 4 }, 17: { 'Ermengol': 4 }, 18: { 'Ermengol': 4 } };
   [19, 20, 21, 22, 23, 28, 29, 30, 31, 32, 33].forEach((s) => { projectePorProfe[s] = todos; });
 
+  // Semanas de proyecto (en verde en la hoja): todas las horas cuentan para PROJECTE, menos IPO II.
+  // La hoja sigue poniendo horas de módulo esas semanas (y la columna de horas totales las cuenta),
+  // así que la cuenta A usa la hoja tal cual y la B pasa esas horas a PROJECTE. Se enseña el peor margen.
+  const semanasProyecto = [1, 2, 3, 11, 12, 13, 24, 25, 26, 27];
+
+  // Horas totales de cada módulo según la columna C de la hoja (no se usan para el cálculo: solo comparar).
+  const horasCurriculo = { DCLIENT: 99, CHATBOTS: 33, Desplegament: 66, DSERVIDOR: 99, CTR: 66, PROJECTE: 198 };
+
   // Lunes de cada semana, de la cabecera de la hoja. semana null = vacaciones (sin número).
   const lunes = [
     ['2026-09-14', 1], ['2026-09-21', 2], ['2026-09-28', 3], ['2026-10-05', 4], ['2026-10-12', 5],
@@ -76,6 +84,6 @@
     ambarMinimo: 1             // ámbar si el margen queda en el 25 % del límite o menos, mínimo 1 h
   };
 
-  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, reglas };
+  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, semanasProyecto, horasCurriculo, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, reglas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVDatos = api;
 })(this);

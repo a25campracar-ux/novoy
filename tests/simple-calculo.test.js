@@ -8,6 +8,7 @@ const igualFrac = (obt, esp, msg) => {
   assert.deepStrictEqual(Object.keys(obt).sort(), Object.keys(esp).sort(), msg);
   Object.keys(esp).forEach((k) => cerca(obt[k], esp[k], msg + ' ' + k));
 };
+let res;
 const suma = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
 // --- la hoja tiene 33 semanas en cada fila
@@ -20,6 +21,17 @@ const esperados = {
 };
 Object.keys(esperados).forEach((m) => [1, 2, 3].forEach((t) => assert.strictEqual(C.totales(t)[m], esperados[m][t - 1], m + ' T' + t)));
 [1, 2, 3].forEach((t) => assert.strictEqual(C.totales(t)['IPO II'], 22, 'IPO II T' + t));
+
+// --- cuenta B: las semanas de proyecto (verdes: 1–3, 11–13, 24–27) pasan sus horas a PROJECTE
+const esperadosB = {
+  DCLIENT: [42, 14, 0], CHATBOTS: [0, 16, 0], Desplegament: [24, 8, 0],
+  DSERVIDOR: [25, 20, 0], CTR: [24, 15, 0], PROJECTE: [72, 110, 187]
+};
+Object.keys(esperadosB).forEach((m) => [1, 2, 3].forEach((t) => assert.strictEqual(C.totales(t, 'B')[m], esperadosB[m][t - 1], m + ' B T' + t)));
+[1, 2, 3].forEach((t) => {
+  const sum = (o) => D.modulos.reduce((a, m) => a + o[m], 0);
+  assert.strictEqual(sum(C.totales(t, 'B')), sum(C.totales(t, 'A')), 'B reparte las mismas horas T' + t);
+});
 
 // --- cada semana suma 17 h (13 h la semana 16: Ermengol no tiene horas)
 for (let s = 1; s <= 33; s++) {
@@ -72,6 +84,14 @@ igualFrac(C.destino('2027-02-15', bloque(1, '08:00')), { 'IPO II': 1 }, 'IPO II'
 igualFrac(C.destino('2026-10-12', bloque(1, '10:00')), {}, 'TUT');
 igualFrac(C.destino('2027-01-19', bloque(2, '08:00')), {}, 'Ermengol semana 16');
 
+// --- semana de proyecto (semana 12): B todo a PROJECTE menos IPO II y TUT; A sigue la etiqueta
+igualFrac(C.destino('2026-12-02', bloque(3, '10:00')), { PROJECTE: 1 }, 'E.CLI semana 12 B');
+igualFrac(C.destinoA('2026-12-02', bloque(3, '10:00')), { DCLIENT: 1 }, 'E.CLI semana 12 A');
+igualFrac(C.destino('2026-12-01', bloque(2, '10:00')), { PROJECTE: 1 }, 'PROJ Pol semana 12 B');
+igualFrac(C.destinoA('2026-12-01', bloque(2, '10:00')), { DSERVIDOR: 4 / 7, CTR: 3 / 7 }, 'PROJ Pol semana 12 A');
+igualFrac(C.destino('2026-11-30', bloque(1, '08:00')), { 'IPO II': 1 }, 'IPO II en semana de proyecto');
+igualFrac(C.destino('2026-11-30', bloque(1, '10:00')), {}, 'TUT en semana de proyecto');
+
 // --- falta sin módulo (Ermengol, semana 16) se ve aparte
 let r = C.resolver({ fecha: '2027-01-19', hora: '08:00' });
 assert.strictEqual(r.sinModulo, 1);
@@ -92,16 +112,29 @@ assert.ok(C.resolver({ fecha: '2026-10-12', etiqueta: 'PROJ' }).dudosa, 'PROJ el
 const retrasos = ['2026-10-05', '2026-10-07', '2026-10-14'].map((fecha) => ({ fecha, etiqueta: 'E.CLI', horas: 1, retraso: true }));
 let m = C.resumen(retrasos, 1).modulos.find((x) => x.modulo === 'DCLIENT');
 cerca(m.faltasA, 1, 'retrasos A'); cerca(m.faltasB, 1, 'retrasos B');
-cerca(m.margen, 66 * 0.25 - 1, 'margen DCLIENT');
+cerca(m.margenA, 66 * 0.25 - 1, 'margen DCLIENT A');
+cerca(m.margenB, 42 * 0.25 - 1, 'margen DCLIENT B (sin las semanas de proyecto)');
+cerca(m.margen, 42 * 0.25 - 1, 'se enseña el más bajo'); assert.strictEqual(m.cuenta, 'B');
 
-// --- E.CLI en semana 15 (Álvaro reparte 2/6 a DCLIENT): A entera, B 1/3; se enseña A
+// --- E.CLI en semana 15 (Álvaro reparte 2/6 a DCLIENT): A entera, B 1/3
+// (el plan decía «se enseña A»: con las semanas de proyecto, B tiene menos total y su margen es más bajo)
 m = C.resumen([{ fecha: '2027-01-13', hora: '10:00', etiqueta: 'E.CLI' }], 2).modulos.find((x) => x.modulo === 'DCLIENT');
 cerca(m.faltasA, 1, 'E.CLI A'); cerca(m.faltasB, 1 / 3, 'E.CLI B');
-cerca(m.margen, m.margenA, 'se enseña A'); assert.strictEqual(m.cuenta, 'A');
+cerca(m.margenA, 26 * 0.25 - 1, 'margen A'); cerca(m.margenB, 14 * 0.25 - 1 / 3, 'margen B');
+cerca(m.margen, Math.min(m.margenA, m.margenB), 'se enseña el más bajo');
 assert.strictEqual(m.puedeSerMenos, true);
+// con los mismos totales en las dos cuentas (CHATBOTS en el 2n), la falta entera de A es la que manda
+m = C.resumen([{ fecha: '2027-01-13', hora: '08:00', etiqueta: 'CHATBOTS' }], 2).modulos.find((x) => x.modulo === 'CHATBOTS');
+cerca(m.faltasA, 1, 'CHATBOTS A'); cerca(m.faltasB, 4 / 6, 'CHATBOTS B'); assert.strictEqual(m.cuenta, 'A');
+
+// --- 3r trimestre: en la cuenta B los módulos no tienen horas (todo es proyecto): solo cuenta A
+res = C.resumen([], 3);
+m = res.modulos.find((x) => x.modulo === 'DCLIENT');
+assert.strictEqual(m.cuenta, 'A'); assert.strictEqual(m.margenB, null); cerca(m.margen, 2, 'DCLIENT T3');
+assert.strictEqual(res.modulos.find((x) => x.modulo === 'PROJECTE').total, 119, 'PROJECTE T3 enseña el total más bajo (A)');
 
 // --- módulo con 0 h en el trimestre no sale; IPO II aproximado con 1 h de colchón
-let res = C.resumen([], 1);
+res = C.resumen([], 1);
 assert.ok(!res.modulos.some((x) => x.modulo === 'CHATBOTS'), 'CHATBOTS no sale en el 1r');
 assert.strictEqual(res.modulos.length, 6);
 assert.strictEqual(C.resumen([], 2).modulos.length, 7);
@@ -118,6 +151,7 @@ cerca(m.faltas, 2, 'justificada + vaga');
 let sem = C.semaforo('2026-10-13', []);
 assert.strictEqual(sem.color, 'verde'); assert.strictEqual(sem.clases, 4);
 // con el margen justo (Desplegament: 9 de 10 h), faltar el martes entero (2 h de DAW) lo pone en rojo
+
 const nueve = [];
 ['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06'].forEach((fecha) => nueve.push({ fecha, hora: '08:00' }, { fecha, hora: '09:00' }));
 nueve.push({ fecha: '2026-09-18', hora: '08:00' }); // viernes semana 1: PROJ con Ermengol → Desplegament

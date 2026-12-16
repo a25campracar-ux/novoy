@@ -119,7 +119,7 @@
       '<button type="button" class="fila" data-modulo="' + esc(m.modulo) + '" aria-expanded="' + abiertoAqui + '">' +
       '<span class="fila-arriba"><span class="nombre">' + esc(NOMBRES[m.modulo] || m.modulo) + '</span>' + quedan + '</span>' +
       '<span class="barra" aria-hidden="true"><i style="width:' + ancho.toFixed(1) + '%"></i></span>' +
-      '<span class="fila-abajo"><span>llevas ' + coma(arriba(m.faltas)) + ' de ' + horas(m.limite) + '</span>' +
+      '<span class="fila-abajo"><span>llevas ' + coma(arriba(m.faltas)) + ' de ' + horas(abajo(m.limite)) + '</span>' +
       '<span class="pequeno">· ' + Math.round(m.porcentaje * 100) + ' % de ' + m.total + ' h</span>' + marcas.join('') + '</span>' +
       '</button>' + (abiertoAqui ? listaFaltas(m.modulo, t) : '') + '</li>';
   }

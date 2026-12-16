@@ -4,9 +4,11 @@
    Una falta es un objeto { fecha: 'AAAA-MM-DD', hora?: 'HH:MM', etiqueta?: 'E.CLI'…, horas?: n,
    retraso?: true, justificada?: true, vaga?: true }. Justificadas y vaga cuentan igual que una falta.
    Cada falta se cuenta dos veces:
-   - A (iEduca): el módulo de la etiqueta (o la del horario, si no trae). PROJ → igual que B.
-   - B (hoja): las horas de ese profe esa semana, repartidas entre sus módulos según la hoja.
-   Se enseña el margen más bajo de las dos. */
+   - A (iEduca y hoja tal cual): el módulo de la etiqueta (o la del horario, si no trae). PROJ →
+     las horas de ese profe esa semana, repartidas entre sus módulos según la hoja. Totales: la hoja.
+   - B (hoja con semanas de proyecto): igual que el reparto por profe, pero en las semanas verdes
+     todo va a PROJECTE (menos IPO II). Totales: la hoja con esas semanas pasadas a PROJECTE.
+   Cada cuenta tiene sus totales; se enseña el margen más bajo de las dos. */
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./datos.js') : root.NVDatos;
@@ -51,8 +53,10 @@
     return out;
   }
 
-  /** Cuenta B: a qué módulos va una hora del bloque, en fracciones que suman 1. {} si no va a ninguno. */
-  function destino(fecha, bloque) {
+  const esProyecto = (s) => D.semanasProyecto.includes(s);
+
+  /** Reparto por profe según la hoja tal cual: fracciones que suman 1. {} si no va a ninguno. */
+  function destinoHoja(fecha, bloque) {
     if (bloque.etiqueta === 'TUT') return {};
     if (bloque.etiqueta === D.IPO) return { [D.IPO]: 1 };
     const s = semana(fecha);
@@ -64,16 +68,24 @@
     return out;
   }
 
-  /** Cuenta A: el módulo que dice la etiqueta. PROJ (o una etiqueta sin traducción) → como B.
+  /** Cuenta B: a qué módulos va una hora del bloque, en fracciones que suman 1. {} si no va a ninguno.
+      En las semanas de proyecto, toda hora con profe va a PROJECTE (IPO II y TUT no cambian). */
+  function destino(fecha, bloque) {
+    const s = semana(fecha);
+    if (s && esProyecto(s) && bloque.profe && bloque.etiqueta !== D.IPO && bloque.etiqueta !== 'TUT') return { PROJECTE: 1 };
+    return destinoHoja(fecha, bloque);
+  }
+
+  /** Cuenta A: el módulo que dice la etiqueta. PROJ (o una etiqueta sin traducción) → reparto de la hoja.
       Si el módulo de la etiqueta tiene 0 h en ese trimestre (CHATBOTS en el 1r), también como B:
       esa hora no puede contar para un módulo que no existe todavía. */
   function destinoA(fecha, bloque, etiqueta) {
     const e = etiqueta || bloque.etiqueta;
     if (e === 'TUT') return {};
     const m = D.etiquetas[e];
-    if (!m) return destino(fecha, bloque);
+    if (!m) return destinoHoja(fecha, bloque);
     const t = trimestre(fecha);
-    if (m !== D.IPO && t && !totales(t)[m]) return destino(fecha, bloque);
+    if (m !== D.IPO && t && !totales(t)[m]) return destinoHoja(fecha, bloque);
     return { [m]: 1 };
   }
 
@@ -112,19 +124,27 @@
 
   // --- totales y márgenes
   const CACHE = {};
-  /** Horas de cada módulo en el trimestre: suma de la hoja; IPO II = 2 h × semanas con número. */
-  function totales(t) {
-    if (CACHE[t]) return CACHE[t];
+  /** Horas de cada módulo en el trimestre. Cuenta 'A': suma de la hoja tal cual. Cuenta 'B': las horas
+      de las semanas de proyecto pasan a PROJECTE. IPO II = 2 h × semanas con número, en las dos. */
+  function totales(t, cuenta) {
+    const k = t + (cuenta || 'A');
+    if (CACHE[k]) return CACHE[k];
     const tr = D.trimestres.find((x) => x.n === t), out = {};
-    D.modulos.forEach((m) => { out[m] = D.hoja[m].slice(tr.desde - 1, tr.hasta).reduce((a, b) => a + b, 0); });
+    D.modulos.forEach((m) => { out[m] = 0; });
+    for (let s = tr.desde; s <= tr.hasta; s++) {
+      D.modulos.forEach((m) => {
+        const h = D.hoja[m][s - 1];
+        out[cuenta === 'B' && esProyecto(s) ? 'PROJECTE' : m] += h;
+      });
+    }
     out[D.IPO] = R.ipoHorasSemana * (tr.hasta - tr.desde + 1);
-    return (CACHE[t] = out);
+    return (CACHE[k] = out);
   }
 
   /** Estado de cada módulo del trimestre t con una lista de faltas, del más justo al menos.
       Los módulos con 0 h en el trimestre no salen. */
   function resumen(faltas, t) {
-    const tot = totales(t), A = {}, B = {};
+    const totA = totales(t, 'A'), totB = totales(t, 'B'), A = {}, B = {};
     let sinModulo = 0;
     const dudosas = [];
     (faltas || []).forEach((f) => {
@@ -135,17 +155,24 @@
       Object.keys(r.B).forEach((m) => { B[m] = (B[m] || 0) + r.B[m]; });
       sinModulo += r.sinModulo;
     });
-    const modulos = Object.keys(tot).filter((m) => tot[m] > 0).map((m) => {
-      const total = tot[m], limite = total * R.limite, colchon = m === D.IPO ? R.ipoColchon : 0;
-      const faltasA = A[m] || 0, faltasB = B[m] || 0, faltas = Math.max(faltasA, faltasB);
-      const margenA = limite - faltasA - colchon, margenB = limite - faltasB - colchon;
+    // una cuenta en la que el módulo tiene 0 h en el trimestre no se usa para ese módulo
+    const cuenta = (m, total, faltas) => {
+      if (!total) return null;
+      const limite = total * R.limite, colchon = m === D.IPO ? R.ipoColchon : 0;
+      return { total, limite, faltas, margen: limite - faltas - colchon };
+    };
+    const modulos = Object.keys(totA).filter((m) => totA[m] > 0 || totB[m] > 0).map((m) => {
+      const a = cuenta(m, totA[m], A[m] || 0), b = cuenta(m, totB[m], B[m] || 0);
+      const peor = !b || (a && a.margen <= b.margen) ? a : b;
       return {
-        modulo: m, total, limite, faltasA, faltasB, faltas, margenA, margenB,
-        margen: Math.min(margenA, margenB),
-        cuenta: margenA <= margenB ? 'A' : 'B',
-        puedeSerMenos: Math.abs(faltasA - faltasB) > R.avisoDiferencia,
+        modulo: m, total: peor.total, limite: peor.limite, faltas: peor.faltas, margen: peor.margen,
+        cuenta: peor === a ? 'A' : 'B',
+        faltasA: A[m] || 0, faltasB: B[m] || 0,
+        margenA: a ? a.margen : null, margenB: b ? b.margen : null,
+        totalA: totA[m], totalB: totB[m],
+        puedeSerMenos: !!(a && b) && Math.abs((A[m] || 0) - (B[m] || 0)) > R.avisoDiferencia,
         aproximado: m === D.IPO,
-        porcentaje: faltas / total
+        porcentaje: peor.faltas / peor.total
       };
     }).sort((x, y) => x.margen - y.margen || x.modulo.localeCompare(y.modulo));
     return { trimestre: t, modulos, sinModulo, dudosas };
@@ -180,6 +207,6 @@
     return { color: c, modulo: peor.modulo, margen: peor.margen, clases: libres.length, filas };
   }
 
-  const api = { diaSemana, lunesDe, semana, trimestre, trimestreDe, bloquesDia, horasProfe, destino, destinoA, resolver, totales, resumen, color, semaforo };
+  const api = { diaSemana, lunesDe, semana, trimestre, trimestreDe, bloquesDia, horasProfe, esProyecto, destinoHoja, destino, destinoA, resolver, totales, resumen, color, semaforo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVCalculo = api;
 })(this);
