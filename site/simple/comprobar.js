@@ -37,7 +37,14 @@
     const opts = {
       curso: { inicio: D.lunes[0][0], fin: ultimoDia }, hoy: hoy || ultimoDia,
       subs: ETIQUETAS, alias: (s) => ALIAS[s] || [],
-      horasDia: (fecha, e) => C.bloquesDia(fecha).filter((b) => b.etiqueta === e).length
+      // horas de esa etiqueta ese día; si no las hay, las del profe de la etiqueta (iEduca a veces pone DAW
+      // en el PROJ de Ermengol del viernes): solo es dudosa si ese profe no tiene clase ese día
+      horasDia: (fecha, e) => {
+        const bs = C.bloquesDia(fecha), mismas = bs.filter((b) => b.etiqueta === e).length;
+        if (mismas || e === 'IPO II') return mismas;
+        const p = C.profeDeFalta({ fecha, etiqueta: e });
+        return p ? bs.filter((b) => b.profe === p).length : 0;
+      }
     };
     const faltas = [], dudosas = [], vistas = new Set();
     String(texto || '').split(/\r?\n/).forEach((linea) => {

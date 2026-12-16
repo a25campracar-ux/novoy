@@ -42,6 +42,12 @@ assert.deepStrictEqual(Object.keys(x.A), ['DCLIENT'], 'CHATBOTS en el 1r (0 h): 
 const sinHora = K.leer('16/10/2026 PROJ No justificada', '2026-12-16').faltas;
 assert.deepStrictEqual(sinHora.map((f) => [f.etiqueta, f.hora, f.horas]), [['PROJ', undefined, 2]], 'sin hora: las del profe ese día');
 
+// iEduca apunta a veces con la etiqueta del profe y no la del horario: DAW el viernes a las 8 (PROJ de Ermengol)
+let v = K.leer('\t2/10/2026\t08:00\tDAW\tNo justificada\n\t2/10/2026\t09:00\tDAW\tNo justificada\n\t6/10/2026\t10:00\tE.CLI\tNo justificada', '2026-12-16');
+assert.deepStrictEqual(v.faltas.map(fmt), ['2026-10-02 08:00 DAW falta', '2026-10-02 09:00 DAW falta']);
+assert.deepStrictEqual(Object.keys(C.resolver(v.faltas[0]).A), ['Desplegament']);
+assert.deepStrictEqual(v.dudosas.map((d) => d.motivo), ['Ese día no tienes E.CLI'], 'Álvaro no tiene clase el martes: dudosa');
+
 // --- comparar con lo apuntado
 const mias = [
   { id: 'a', fecha: '2026-10-13', hora: '10:00' },                      // también en iEduca
