@@ -168,4 +168,50 @@ assert.strictEqual(sem.clases, 2); assert.notStrictEqual(sem.modulo, 'Desplegame
 assert.strictEqual(C.semaforo('2026-12-23', []).color, null);
 assert.strictEqual(C.semaforo('2026-10-17', []).color, null, 'sábado');
 
+// --- festivos: no hay clase, pero la semana sigue contando (los totales salen de la hoja)
+assert.strictEqual(C.semana('2026-12-08'), 13);
+assert.strictEqual(C.hayClase('2026-12-08'), false);
+assert.strictEqual(C.semaforo('2026-12-08', []).color, null);
+assert.strictEqual(C.semaforo('2026-12-08', []).motivo, 'Inmaculada');
+assert.strictEqual(C.hayClase('2026-12-09'), true);
+assert.strictEqual(C.hayClase('2026-12-09', ['2026-12-09']), false, 'día que el alumno dice que no hubo clase');
+
+// --- clases del día: sin TUT, juntando horas seguidas del mismo módulo y profe (el patio no las separa)
+let cl = C.clasesDia('2026-12-14');
+assert.deepStrictEqual(cl.map((c) => [c.etiqueta, c.desde, c.hasta, c.horas.length]), [['IPO II', '08:00', '10:00', 2], ['E.CLI', '11:30', '12:30', 1]]);
+cl = C.clasesDia('2026-12-15');
+assert.deepStrictEqual(cl.map((c) => [c.etiqueta, c.profe, c.desde, c.hasta]), [['DAW', 'Ermengol', '08:00', '10:00'], ['PROJ', 'Pol', '10:00', '12:30']]);
+assert.deepStrictEqual(C.clasesDia('2026-12-16').map((c) => c.etiqueta), ['CHATBOTS', 'E.SER', 'E.CLI']);
+
+// --- estado de cada hora y horas pendientes
+const fui = ['2026-12-15 08:00', '2026-12-15 09:00'];
+const faltas15 = [{ fecha: '2026-12-15', hora: '10:00' }, { fecha: '2026-12-15', hora: '11:30', retraso: true }];
+assert.strictEqual(C.estadoHora('2026-12-15', '08:00', faltas15, fui), 'fui');
+assert.strictEqual(C.estadoHora('2026-12-15', '10:00', faltas15, fui), 'falta');
+assert.strictEqual(C.estadoHora('2026-12-15', '11:30', faltas15, fui), 'retraso');
+assert.strictEqual(C.estadoHora('2026-12-15', '10:00', [], []), null);
+assert.deepStrictEqual(C.pendientes('2026-12-15', faltas15, fui), []);
+assert.deepStrictEqual(C.pendientes('2026-12-15', faltas15, []), ['08:00', '09:00']);
+assert.deepStrictEqual(C.pendientes('2026-12-14', [], []), ['08:00', '09:00', '11:30'], 'TUT no se pregunta');
+// una falta de iEduca sin hora cubre las horas de ese profe ese día
+assert.deepStrictEqual(C.pendientes('2026-12-15', [{ fecha: '2026-12-15', etiqueta: 'PROJ' }], fui), []);
+
+// --- próximos días con clase (salta fin de semana, vacaciones y festivos)
+assert.deepStrictEqual(C.diasClase('2026-12-16', 3), ['2026-12-17', '2026-12-18', '2027-01-11']);
+assert.deepStrictEqual(C.diasClase('2026-12-04', 2), ['2026-12-07', '2026-12-09'], 'el 08/12 es festivo');
+assert.strictEqual(C.proximaClase('2026-12-19'), '2027-01-11');
+assert.strictEqual(C.proximaClase('2027-05-28'), null, 'después del curso');
+assert.strictEqual(C.diasClase('2026-12-16', 15).length, 15);
+
+// --- días sin contestar: los 7 anteriores con clase; tras vacaciones, la última semana con clase
+assert.deepStrictEqual(C.diasSinContestar('2026-12-16', [], []), ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15']);
+const fui14 = ['08:00', '09:00', '11:30'].map((h) => '2026-12-14 ' + h);
+assert.deepStrictEqual(C.diasSinContestar('2026-12-16', faltas15, fui.concat(fui14), ['2026-12-09']), ['2026-12-10', '2026-12-11']);
+assert.deepStrictEqual(C.diasSinContestar('2027-01-11', [], []), ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+assert.deepStrictEqual(C.diasSinContestar('2026-09-14', [], []), [], 'primer día de curso');
+
+// --- semáforo: las horas a las que fue no se suman
+sem = C.semaforo('2026-10-13', nueve, ['2026-10-13 08:00', '2026-10-13 09:00']);
+assert.strictEqual(sem.clases, 2); assert.ok(!sem.filas.some((f) => f.modulo === 'Desplegament'));
+
 console.log('simple-calculo: todo correcto');

@@ -36,9 +36,12 @@
   }
   const trimestre = (fecha) => { const s = semana(fecha); return s ? trimestreDe(s) : null; };
 
-  /** Bloques de clase de un día (vacío en fin de semana, vacaciones y fuera de curso). */
+  const FESTIVO = {}; D.festivos.forEach(([f, n]) => { FESTIVO[f] = n; });
+  const festivo = (fecha) => FESTIVO[fecha] || null;
+
+  /** Bloques de clase de un día (vacío en fin de semana, festivos, vacaciones y fuera de curso). */
   function bloquesDia(fecha) {
-    if (!semana(fecha)) return [];
+    if (!semana(fecha) || FESTIVO[fecha]) return [];
     const d = diaSemana(fecha);
     return D.horario.filter((b) => b.dia === d);
   }
@@ -185,16 +188,73 @@
     return 'verde';
   }
 
-  /** ¿Puedo faltar este día? Suma las clases del día que aún no estén apuntadas y mira cómo
-      quedan los módulos que tocan ese día. → { color, modulo, margen, clases, filas } o
-      { color: null, motivo } si ese día no hay clase. */
-  function semaforo(fecha, faltas) {
+  // --- días y clases
+  const sumaDias = (fecha, n) => iso(ms(fecha) + n * 864e5);
+  const finHora = (h) => { const m = +h.slice(0, 2) * 60 + +h.slice(3) + 60; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const cuentaBloque = (b) => b.etiqueta !== 'TUT';
+
+  /** ¿Hay clase que cuente ese día? sinClase: días que el alumno ha dicho que no hubo clase. */
+  const hayClase = (fecha, sinClase) => !(sinClase || []).includes(fecha) && bloquesDia(fecha).some(cuentaBloque);
+
+  /** Clases de un día que cuentan (sin TUT), juntando las horas seguidas de la misma etiqueta y profe.
+      → [{ etiqueta, profe, horas: ['08:00', '09:00'], desde, hasta }] */
+  function clasesDia(fecha) {
+    const out = [];
+    bloquesDia(fecha).filter(cuentaBloque).forEach((b) => {
+      const u = out[out.length - 1];
+      if (u && u.etiqueta === b.etiqueta && u.profe === b.profe) { u.horas.push(b.hora); u.hasta = finHora(b.hora); }
+      else out.push({ etiqueta: b.etiqueta, profe: b.profe, horas: [b.hora], desde: b.hora, hasta: finHora(b.hora) });
+    });
+    return out;
+  }
+
+  /** Profe de una falta sin hora, por su etiqueta y el día. */
+  function profeDeFalta(f) {
+    if (f.etiqueta === D.IPO) return 'Carles';
+    return f.etiqueta === 'PROJ' ? D.profeProjPorDia[diaSemana(f.fecha)] : D.profePorEtiqueta[f.etiqueta];
+  }
+  /** ¿La falta f es de la hora del bloque b de ese día? (sin hora: todas las del mismo profe) */
+  const cubre = (f, fecha, b) => f.fecha === fecha && (f.hora ? f.hora === b.hora : profeDeFalta(f) === b.profe);
+
+  /** Cómo está apuntada una hora: 'falta', 'retraso', 'fui' o null si no se ha contestado.
+      fui: lista de 'AAAA-MM-DD HH:MM' de las horas a las que fue. */
+  function estadoHora(fecha, hora, faltas, fui) {
+    const b = D.horario.find((x) => x.dia === diaSemana(fecha) && x.hora === hora);
+    const f = b && (faltas || []).find((x) => cubre(x, fecha, b));
+    if (f) return f.retraso ? 'retraso' : 'falta';
+    return (fui || []).includes(fecha + ' ' + hora) ? 'fui' : null;
+  }
+  /** Horas de un día que cuentan y aún no están apuntadas. */
+  const pendientes = (fecha, faltas, fui) => bloquesDia(fecha).filter((b) => cuentaBloque(b) && !estadoHora(fecha, b.hora, faltas, fui)).map((b) => b.hora);
+
+  /** Los n días con clase siguientes a fecha (sin contarla). */
+  function diasClase(fecha, n, sinClase) {
+    const out = [], fin = D.lunes[D.lunes.length - 1][0];
+    for (let d = sumaDias(fecha, 1); out.length < n && d <= sumaDias(fin, 6); d = sumaDias(d, 1)) if (hayClase(d, sinClase)) out.push(d);
+    return out;
+  }
+  const proximaClase = (fecha, sinClase) => diasClase(fecha, 1, sinClase)[0] || null;
+
+  /** Días con clase de la última semana (los 7 días antes de hoy) con horas sin contestar.
+      Si en esos 7 días no hubo clase (vacaciones), los de la última semana con clase. */
+  function diasSinContestar(hoy, faltas, fui, sinClase) {
+    let dias = [];
+    for (let i = 7; i >= 1; i--) { const d = sumaDias(hoy, -i); if (hayClase(d, sinClase)) dias.push(d); }
+    if (!dias.length) {
+      const l = D.lunes.filter(([x, n]) => n && x < lunesDe(hoy)).pop();
+      if (l) for (let i = 0; i < 5; i++) { const d = sumaDias(l[0], i); if (d < hoy && hayClase(d, sinClase)) dias.push(d); }
+    }
+    return dias.filter((d) => pendientes(d, faltas, fui).length);
+  }
+
+  /** ¿Puedo faltar este día? Suma las clases del día que aún no estén apuntadas (ni como falta ni
+      como «fui») y mira cómo quedan los módulos que tocan ese día.
+      → { color, modulo, margen, clases, filas } o { color: null, motivo } si ese día no hay clase. */
+  function semaforo(fecha, faltas, fui) {
     const t = trimestre(fecha);
-    const bs = bloquesDia(fecha).filter((b) => b.etiqueta !== 'TUT');
-    if (!t || !bs.length) return { color: null, motivo: 'Ese día no hay clase' };
-    const delDia = (faltas || []).filter((f) => f.fecha === fecha);
-    const profeDe = (f) => { const r = f.etiqueta === 'PROJ' ? D.profeProjPorDia[diaSemana(fecha)] : D.profePorEtiqueta[f.etiqueta]; return f.etiqueta === D.IPO ? 'Carles' : r; };
-    const libres = bs.filter((b) => !delDia.some((f) => f.hora ? f.hora === b.hora : profeDe(f) === b.profe));
+    const bs = bloquesDia(fecha).filter(cuentaBloque);
+    if (!t || !bs.length) return { color: null, motivo: festivo(fecha) || 'Ese día no hay clase' };
+    const libres = bs.filter((b) => !estadoHora(fecha, b.hora, faltas, fui));
     const antes = resumen(faltas, t), despues = resumen((faltas || []).concat(libres.map((b) => ({ fecha, hora: b.hora }))), t);
     const filas = despues.modulos.filter((d) => {
       const a = antes.modulos.find((x) => x.modulo === d.modulo);
@@ -207,6 +267,6 @@
     return { color: c, modulo: peor.modulo, margen: peor.margen, clases: libres.length, filas };
   }
 
-  const api = { diaSemana, lunesDe, semana, trimestre, trimestreDe, bloquesDia, horasProfe, esProyecto, destinoHoja, destino, destinoA, resolver, totales, resumen, color, semaforo };
+  const api = { diaSemana, lunesDe, sumaDias, festivo, hayClase, clasesDia, estadoHora, pendientes, diasClase, proximaClase, diasSinContestar, semana, trimestre, trimestreDe, bloquesDia, horasProfe, esProyecto, destinoHoja, destino, destinoA, resolver, totales, resumen, color, semaforo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVCalculo = api;
 })(this);

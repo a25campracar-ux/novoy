@@ -30,19 +30,25 @@
   let estado = cargar();
   let trimestreVisto = null; // el que el usuario ha elegido; null = el actual
   let abierto = null;        // módulo desplegado en Módulos
+  let diaAbierto = null;     // día sin contestar desplegado en Hoy («Falté a…»)
+  let simDia = null;         // día elegido en «Simular»
   let deshacer = null, temporizador = null;
 
+  // estado: faltas, fui (horas a las que fue: 'AAAA-MM-DD HH:MM'), sinClase (días sin clase), ejemplo
   function cargar() {
     try {
       const d = JSON.parse(localStorage.getItem(CLAVE));
-      if (d && Array.isArray(d.faltas) && d.faltas.length) return { faltas: d.faltas, ejemplo: false };
+      if (d && Array.isArray(d.faltas)) return { faltas: d.faltas, fui: d.fui || [], sinClase: d.sinClase || [], ejemplo: false };
     } catch (e) { /* datos rotos: se empieza de cero */ }
-    return { faltas: EJEMPLO.map(conId), ejemplo: true };
+    return { faltas: EJEMPLO.map(conId), fui: [], sinClase: [], ejemplo: true };
   }
   function guardar() {
-    if (estado.ejemplo) return; // el ejemplo nunca se guarda
-    try { localStorage.setItem(CLAVE, JSON.stringify({ v: 1, faltas: estado.faltas })); } catch (e) { /* sin espacio o modo privado */ }
+    try {
+      if (estado.ejemplo) localStorage.removeItem(CLAVE); // el ejemplo nunca se guarda
+      else localStorage.setItem(CLAVE, JSON.stringify({ v: 1, faltas: estado.faltas, fui: estado.fui, sinClase: estado.sinClase }));
+    } catch (e) { /* sin espacio o modo privado */ }
   }
+  const copia = (e) => ({ faltas: e.faltas.map((f) => Object.assign({}, f)), fui: e.fui.slice(), sinClase: e.sinClase.slice(), ejemplo: e.ejemplo });
 
   // --- fechas y números
   const pad = (n) => String(n).padStart(2, '0');
@@ -61,7 +67,10 @@
   }
   const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const DIAS_L = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const fechaCorta = (f) => DIAS[C.diaSemana(f) - 1] + ' ' + +f.slice(8, 10) + ' ' + MESES[+f.slice(5, 7) - 1];
+  const fechaLarga = (f) => DIAS_L[C.diaSemana(f) - 1] + ' ' + +f.slice(8, 10) + ' de ' + MESES_L[+f.slice(5, 7) - 1];
   const coma = (x) => String(x).replace('.', ',');
   // margen hacia abajo y faltas hacia arriba: el redondeo nunca da más margen del que hay
   const abajo = (x) => Math.floor(x * 10 + 1e-6) / 10;
@@ -76,7 +85,7 @@
   const vista = document.getElementById('vista');
   function pestana() {
     const p = (location.hash || '').slice(1);
-    return ['hoy', 'modulos', 'comprobar'].includes(p) ? p : 'modulos';
+    return ['hoy', 'modulos', 'comprobar'].includes(p) ? p : 'hoy';
   }
   function pintar() {
     const p = pestana();
@@ -84,9 +93,148 @@
       if (a.dataset.pestana === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     if (p === 'modulos') pintarModulos();
-    else if (p === 'hoy') vista.innerHTML = '<h1>Hoy</h1><p class="pronto suave">El semáforo de hoy llega en el siguiente paso.</p>';
+    else if (p === 'hoy') pintarHoy();
     else vista.innerHTML = '<h1>Comprobar</h1><p class="pronto suave">Pegar la lista de iEduca llega más adelante.</p>';
   }
+
+  // --- Hoy
+  const BANDERA = { verde: 'Puedes faltar', ambar: 'Mejor no', rojo: 'Hoy no' };
+  const BANDERA_SIM = { verde: 'Puedes faltar', ambar: 'Mejor no', rojo: 'Ese día no' };
+
+  function pintarHoy() {
+    const f = hoy();
+    let html = '<h1>Hoy <span class="fecha">' + fechaLarga(f) + '</span></h1>';
+    if (estado.ejemplo) html += '<p class="ejemplo"><b>Faltas de ejemplo.</b> Se quitan al apuntar tu primer día.</p>';
+    if (C.hayClase(f, estado.sinClase)) {
+      html += semaforoHtml(f, BANDERA);
+      html += diaHtml(f);
+    } else {
+      const p = C.proximaClase(f, estado.sinClase), fest = C.festivo(f);
+      html += '<div class="semaforo nada"><b>Hoy no hay clase</b>' + (fest ? '<span>' + esc(fest) + '</span>' : '') +
+        '<span>' + (p ? 'Próxima clase: ' + fechaLarga(p) : 'El curso ha terminado') + '</span></div>';
+    }
+    const sin = C.diasSinContestar(f, estado.faltas, estado.fui, estado.sinClase);
+    if (sin.length) html += '<h2>Sin contestar</h2>' + sin.map(preguntaHtml).join('');
+    html += simularHtml(f);
+    vista.innerHTML = html;
+  }
+
+  function semaforoHtml(fecha, textos) {
+    const s = C.semaforo(fecha, estado.faltas, estado.fui);
+    if (s.color === null) return '';
+    if (!s.clases) return '<div class="semaforo hecho"><b>Hoy ya está apuntado</b></div>';
+    const parcial = s.clases < C.clasesDia(fecha).reduce((a, c) => a + c.horas.length, 0);
+    let sub = '';
+    if (s.modulo) sub = esc(s.modulo) + (s.margen < 0 ? ': te pasarías ' + horas(arriba(-s.margen)) : ': te quedarían ' + horas(abajo(s.margen)));
+    return '<div class="semaforo ' + s.color + '" role="status"><b>' + textos[s.color] + '</b>' +
+      (sub ? '<span>' + sub + '</span>' : '') + (parcial ? '<span class="pequeno">si faltas a lo que queda</span>' : '') + '</div>';
+  }
+
+  const estados = (fecha, c) => c.horas.map((h) => C.estadoHora(fecha, h, estado.faltas, estado.fui));
+
+  function diaHtml(fecha) {
+    const clases = C.clasesDia(fecha);
+    const quedan = C.pendientes(fecha, estado.faltas, estado.fui).length > 0;
+    return (!quedan ? '' : '<button type="button" class="todo-dia" data-accion="todo" data-fecha="' + fecha + '">Falté todo el día</button>') +
+      '<ul class="clases">' + clases.map((c) => tarjeta(fecha, c)).join('') + '</ul>';
+  }
+
+  /** Módulo al que cuenta sobre todo una clase y su margen ahora mismo. */
+  function margenClase(fecha, c) {
+    const b = D.horario.find((x) => x.dia === C.diaSemana(fecha) && x.hora === c.horas[0]);
+    const frac = C.destinoA(fecha, b), m = Object.keys(frac).sort((x, y) => frac[y] - frac[x])[0];
+    const r = m && C.resumen(estado.faltas, C.trimestre(fecha)).modulos.find((x) => x.modulo === m);
+    if (!r) return '';
+    return esc(m) + (r.margen < 0 ? ': te pasas ' + horas(arriba(-r.margen)) : ': te quedan ' + horas(abajo(r.margen)));
+  }
+
+  function tarjeta(fecha, c) {
+    const est = estados(fecha, c);
+    const datos = 'data-fecha="' + fecha + '" data-horas="' + c.horas.join(',') + '"';
+    const cab = '<div class="clase-cab"><span class="clase-nombre">' + esc(c.etiqueta) + '</span><span class="suave pequeno">' +
+      c.desde + '–' + c.hasta + (c.profe ? ' · ' + esc(c.profe) : '') + '</span></div>';
+    let cuerpo;
+    if (est.every((e) => e === null)) {
+      cuerpo = '<div class="botones"><button type="button" class="fui" data-accion="fui" ' + datos + '>Fui</button>' +
+        '<button type="button" class="falte" data-accion="falte" ' + datos + '>Falté</button></div>';
+    } else if (est.every((e) => e === 'fui')) {
+      cuerpo = '<div class="hecho-fila"><span class="ok">✓ Fui</span><span class="suave pequeno">' + margenClase(fecha, c) + '</span>' +
+        '<button type="button" class="enlace" data-accion="limpiar" ' + datos + '>Cambiar</button></div>';
+    } else {
+      const tarde = est[0] === 'retraso';
+      const faltasClase = estado.faltas.filter((f) => f.fecha === fecha && c.horas.includes(f.hora) && !f.retraso);
+      const justif = faltasClase.length > 0 && faltasClase.every((f) => f.justificada);
+      const chips = c.horas.length > 1 ? '<div class="chips" role="group" aria-label="Horas">' + c.horas.map((h, i) =>
+        '<button type="button" data-accion="hora" data-fecha="' + fecha + '" data-hora="' + h + '" aria-pressed="' + (est[i] === 'falta' || est[i] === 'retraso') + '">' +
+        h + (est[i] === 'retraso' ? ' · tarde' : est[i] === 'falta' ? ' · falté' : est[i] === 'fui' ? ' · fui' : '') + '</button>').join('') + '</div>' : '';
+      cuerpo = '<div class="hecho-fila"><span class="mal">' + (tarde ? 'Llegué tarde' : 'Falté') + '</span>' +
+        '<button type="button" class="enlace" data-accion="limpiar" ' + datos + '>Cambiar</button></div>' + chips +
+        '<div class="opciones"><button type="button" data-accion="tarde" ' + datos + ' aria-pressed="' + tarde + '">Llegué tarde</button>' +
+        (faltasClase.length ? '<button type="button" data-accion="justif" ' + datos + ' aria-pressed="' + justif + '">Tengo justificante</button>' : '') + '</div>';
+    }
+    return '<li class="clase">' + cab + cuerpo + '</li>';
+  }
+
+  function preguntaHtml(d) {
+    const abiertoD = diaAbierto === d;
+    return '<div class="pregunta"><p>El <b>' + fechaLarga(d) + '</b>, ¿fuiste a todo?</p>' +
+      '<div class="botones"><button type="button" class="fui" data-accion="sitodo" data-fecha="' + d + '">Sí</button>' +
+      '<button type="button" class="falte" data-accion="abrir" data-fecha="' + d + '" aria-expanded="' + abiertoD + '">Falté a…</button></div>' +
+      (abiertoD ? diaHtml(d) : '') +
+      '<button type="button" class="enlace" data-accion="sinclase" data-fecha="' + d + '">No hubo clase</button></div>';
+  }
+
+  function simularHtml(f) {
+    const dias = C.diasClase(f, 15, estado.sinClase);
+    if (!dias.length) return '';
+    if (simDia && !dias.includes(simDia)) simDia = null;
+    return '<h2>Simular</h2><p class="suave pequeno">¿Y si falto ese día entero? No se apunta nada.</p>' +
+      '<div class="dias" role="group" aria-label="Días">' + dias.map((d) =>
+        '<button type="button" data-accion="sim" data-fecha="' + d + '" aria-pressed="' + (simDia === d) + '"><small>' + DIAS[C.diaSemana(d) - 1] +
+        '</small><b>' + +d.slice(8, 10) + '</b><small>' + MESES[+d.slice(5, 7) - 1] + '</small></button>').join('') + '</div>' +
+      (simDia ? '<p class="sim-titulo">' + fechaLarga(simDia) + '</p>' + semaforoHtml(simDia, BANDERA_SIM) : '');
+  }
+
+  // --- toques: cada uno cambia horas de un día
+  const quitarFui = (fecha, hs) => { estado.fui = estado.fui.filter((x) => !hs.some((h) => x === fecha + ' ' + h)); };
+  const quitarFaltas = (fecha, hs) => { estado.faltas = estado.faltas.filter((f) => !(f.fecha === fecha && hs.includes(f.hora))); };
+  function marcarFui(fecha, hs) {
+    quitarFaltas(fecha, hs); quitarFui(fecha, hs);
+    hs.forEach((h) => estado.fui.push(fecha + ' ' + h));
+  }
+  function marcarFalta(fecha, hs) {
+    quitarFui(fecha, hs);
+    hs.forEach((h) => {
+      const f = estado.faltas.find((x) => x.fecha === fecha && x.hora === h);
+      if (f) delete f.retraso; else estado.faltas.push(conId({ fecha, hora: h, origen: 'toque' }));
+    });
+  }
+  const todasHoras = (fecha) => C.clasesDia(fecha).reduce((a, c) => a.concat(c.horas), []);
+
+  const ACCIONES = {
+    fui: (fecha, hs) => ['Apuntado: fui', () => marcarFui(fecha, hs)],
+    falte: (fecha, hs) => ['Falta apuntada', () => marcarFalta(fecha, hs)],
+    limpiar: (fecha, hs) => ['Sin contestar', () => { quitarFaltas(fecha, hs); quitarFui(fecha, hs); }],
+    todo: (fecha) => ['Todo el día apuntado como falta', () => marcarFalta(fecha, todasHoras(fecha))],
+    sitodo: (fecha) => ['Apuntado: fuiste a todo', () => marcarFui(fecha, C.pendientes(fecha, estado.faltas, estado.fui))],
+    sinclase: (fecha) => ['Apuntado: no hubo clase', () => { estado.sinClase.push(fecha); }],
+    hora: (fecha, hs, b) => {
+      const h = b.dataset.hora, e = C.estadoHora(fecha, h, estado.faltas, estado.fui);
+      return e === 'falta' || e === 'retraso' ? ['Las ' + h + ': fui', () => marcarFui(fecha, [h])] : ['Las ' + h + ': falté', () => marcarFalta(fecha, [h])];
+    },
+    tarde: (fecha, hs) => {
+      if (C.estadoHora(fecha, hs[0], estado.faltas, estado.fui) === 'retraso') return ['Falta apuntada', () => marcarFalta(fecha, hs)];
+      return ['Retraso apuntado', () => {
+        marcarFui(fecha, hs.slice(1)); quitarFaltas(fecha, [hs[0]]); quitarFui(fecha, [hs[0]]);
+        estado.faltas.push(conId({ fecha, hora: hs[0], retraso: true, origen: 'toque' }));
+      }];
+    },
+    justif: (fecha, hs) => {
+      const fs = () => estado.faltas.filter((f) => f.fecha === fecha && hs.includes(f.hora) && !f.retraso);
+      const todas = fs().every((f) => f.justificada);
+      return [todas ? 'Justificante quitado' : 'Con justificante', () => fs().forEach((f) => { f.justificada = !todas; })];
+    }
+  };
 
   // --- Módulos
   function pintarModulos() {
@@ -141,13 +289,17 @@
     }).join('') + '</ul>';
   }
 
-  // --- cambios con «Deshacer»
-  function cambiar(texto, fn) {
-    const antes = estado.faltas.map((f) => Object.assign({}, f));
+  // --- cambios con «Deshacer». real: el primer toque de verdad quita las faltas de ejemplo.
+  function cambiar(texto, fn, real) {
+    const antes = copia(estado);
+    if (real && estado.ejemplo) {
+      estado = { faltas: [], fui: [], sinClase: [], ejemplo: false };
+      texto += ' · ejemplo quitado';
+    }
     fn();
     guardar();
     pintar();
-    avisar(texto, () => { estado.faltas = antes; guardar(); pintar(); });
+    avisar(texto, () => { estado = antes; guardar(); pintar(); });
   }
   function avisar(texto, alDeshacer) {
     const el = document.getElementById('aviso');
@@ -161,11 +313,22 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    const acc = b.dataset.accion;
+    if (acc === 'abrir') { diaAbierto = diaAbierto === b.dataset.fecha ? null : b.dataset.fecha; pintar(); return; }
+    if (acc === 'sim') { simDia = simDia === b.dataset.fecha ? null : b.dataset.fecha; pintar(); return; }
+    if (acc && ACCIONES[acc]) {
+      const fecha = b.dataset.fecha, hs = (b.dataset.horas || '').split(',').filter(Boolean);
+      const [texto, fn] = ACCIONES[acc](fecha, hs, b);
+      cambiar(texto, fn, true);
+      return;
+    }
     if (b.dataset.trimestre) { trimestreVisto = +b.dataset.trimestre; abierto = null; pintar(); return; }
     if (b.dataset.modulo) { abierto = abierto === b.dataset.modulo ? null : b.dataset.modulo; pintar(); return; }
     if (b.dataset.justificar) {
-      const f = estado.faltas.find((x) => x.id === b.dataset.justificar);
-      if (f) cambiar(f.justificada ? 'Justificante quitado' : 'Marcada como justificada', () => { f.justificada = !f.justificada; });
+      const id = b.dataset.justificar, f = estado.faltas.find((x) => x.id === id);
+      if (f) cambiar(f.justificada ? 'Justificante quitado' : 'Marcada como justificada', () => {
+        const g = estado.faltas.find((x) => x.id === id); g.justificada = !g.justificada;
+      });
       return;
     }
     if (b.dataset.borrar) {

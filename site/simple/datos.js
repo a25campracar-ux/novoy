@@ -63,6 +63,16 @@
     ['2027-05-03', 30], ['2027-05-10', 31], ['2027-05-17', 32], ['2027-05-24', 33]
   ];
 
+  // Festivos en días de clase (no cambian los totales, que salen de la hoja: solo Hoy y Simular).
+  // Los días de libre disposición del centro no se saben: en Hoy, «No hubo clase».
+  const festivos = [
+    ['2026-09-24', 'La Mercè (Barcelona)'],
+    ['2026-10-12', 'Fiesta Nacional'],
+    ['2026-12-08', 'Inmaculada'],
+    ['2027-03-29', 'Lunes de Pascua'],
+    ['2027-05-17', 'Segunda Pascua (Barcelona, por confirmar)']
+  ];
+
   // Trimestres por número de semana.
   const trimestres = [{ n: 1, desde: 1, hasta: 11 }, { n: 2, desde: 12, hasta: 22 }, { n: 3, desde: 23, hasta: 33 }];
 
@@ -84,6 +94,6 @@
     ambarMinimo: 1             // ámbar si el margen queda en el 25 % del límite o menos, mínimo 1 h
   };
 
-  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, semanasProyecto, horasCurriculo, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, reglas };
+  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, semanasProyecto, horasCurriculo, festivos, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, reglas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVDatos = api;
 })(this);
