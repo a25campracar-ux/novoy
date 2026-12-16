@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NoVoy · 2º DAW</title>
+  <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main id="vista" aria-live="polite"></main>
+  <div id="aviso" class="aviso-flotante" role="status" hidden></div>
+  <nav class="pestanas" aria-label="Secciones">
+    <a href="#hoy" data-pestana="hoy">Hoy</a>
+    <a href="#modulos" data-pestana="modulos">Módulos</a>
+    <a href="#comprobar" data-pestana="comprobar">Comprobar</a>
+  </nav>
+  <script src="datos.js"></script>
+  <script src="calculo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
