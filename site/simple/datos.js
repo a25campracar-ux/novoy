@@ -83,6 +83,11 @@
   const profePorEtiqueta = { 'E.CLI': 'Álvaro', 'CHATBOTS': 'Álvaro', 'E.SER': 'Pol', 'CTR': 'Pol', 'DAW': 'Ermengol' };
   const profeProjPorDia = { 2: 'Pol', 4: 'Álvaro', 5: 'Ermengol' };
 
+  // Una hora de PROJ en una semana en que la hoja no da horas de PROJECTE a ese profe (cuenta A):
+  // Pol reparte sus 2 h en 1 de CTR y 1 de E.SER (no se sabe cuál va primero: cada hora, mitad y mitad);
+  // Álvaro → E.CLI; Ermengol → DAW. Dicho por el autor el 18/11 y el 16/12/2026.
+  const projReparto = { 'Pol': { DSERVIDOR: 0.5, CTR: 0.5 }, 'Álvaro': { DCLIENT: 1 }, 'Ermengol': { Desplegament: 1 } };
+
   const reglas = {
     limite: 0.25,              // 25 % de las horas del módulo en el trimestre
     justificadasCuentan: true, // cuentan igual
@@ -94,6 +99,6 @@
     ambarMinimo: 1             // ámbar si el margen queda en el 25 % del límite o menos, mínimo 1 h
   };
 
-  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, semanasProyecto, horasCurriculo, festivos, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, reglas };
+  const api = { horario, modulos, IPO, profes, hoja, projectePorProfe, semanasProyecto, horasCurriculo, festivos, lunes, trimestres, etiquetas, profePorEtiqueta, profeProjPorDia, projReparto, reglas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVDatos = api;
 })(this);

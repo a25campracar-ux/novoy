@@ -88,7 +88,16 @@ igualFrac(C.destino('2027-01-19', bloque(2, '08:00')), {}, 'Ermengol semana 16')
 igualFrac(C.destino('2026-12-02', bloque(3, '10:00')), { PROJECTE: 1 }, 'E.CLI semana 12 B');
 igualFrac(C.destinoA('2026-12-02', bloque(3, '10:00')), { DCLIENT: 1 }, 'E.CLI semana 12 A');
 igualFrac(C.destino('2026-12-01', bloque(2, '10:00')), { PROJECTE: 1 }, 'PROJ Pol semana 12 B');
-igualFrac(C.destinoA('2026-12-01', bloque(2, '10:00')), { DSERVIDOR: 4 / 7, CTR: 3 / 7 }, 'PROJ Pol semana 12 A');
+igualFrac(C.destinoA('2026-12-01', bloque(2, '10:00')), { DSERVIDOR: 0.5, CTR: 0.5 }, 'PROJ Pol semana 12 A');
+
+// --- cuenta A del PROJ: Pol 1 h CTR + 1 h E.SER; Álvaro → DCLIENT; Ermengol → Desplegament;
+// si la hoja da a ese profe horas de PROJECTE esa semana, se sigue la hoja
+igualFrac(C.destinoA('2026-10-13', bloque(2, '11:30')), { DSERVIDOR: 0.5, CTR: 0.5 }, 'PROJ Pol semana 5 A');
+igualFrac(C.destinoA('2027-01-14', bloque(4, '10:00')), { DCLIENT: 1 }, 'PROJ Álvaro semana 15 A');
+igualFrac(C.destinoA('2026-10-16', bloque(5, '08:00')), { Desplegament: 1 }, 'PROJ Ermengol semana 5 A');
+igualFrac(C.destinoA('2026-11-20', bloque(5, '08:00')), { PROJECTE: 1 }, 'PROJ Ermengol semana 10 A: hoja');
+igualFrac(C.destinoA('2027-02-16', bloque(2, '10:00')), { PROJECTE: 1 }, 'PROJ Pol semana 20 A: hoja');
+igualFrac(C.destinoA('2027-01-22', bloque(5, '08:00')), { Desplegament: 1 }, 'PROJ Ermengol semana 16 A');
 igualFrac(C.destino('2026-11-30', bloque(1, '08:00')), { 'IPO II': 1 }, 'IPO II en semana de proyecto');
 igualFrac(C.destino('2026-11-30', bloque(1, '10:00')), {}, 'TUT en semana de proyecto');
 
@@ -97,10 +106,10 @@ let r = C.resolver({ fecha: '2027-01-19', hora: '08:00' });
 assert.strictEqual(r.sinModulo, 1);
 assert.strictEqual(C.resumen([{ fecha: '2027-01-19', hora: '08:00' }], 2).sinModulo, 1);
 
-// --- 2 h el martes 13/10/2026 en PROJ (Pol, semana 5): 8/7 a DSERVIDOR y 6/7 a CTR (A y B igual)
+// --- 2 h el martes 13/10/2026 en PROJ (Pol, semana 5): B 8/7 a DSERVIDOR y 6/7 a CTR; A 1 h y 1 h
 r = C.resolver({ fecha: '2026-10-13', etiqueta: 'PROJ', horas: 2 });
 igualFrac(r.B, { DSERVIDOR: 8 / 7, CTR: 6 / 7 }, 'PROJ martes B');
-igualFrac(r.A, { DSERVIDOR: 8 / 7, CTR: 6 / 7 }, 'PROJ martes A');
+igualFrac(r.A, { DSERVIDOR: 1, CTR: 1 }, 'PROJ martes A');
 // sin horas en la lista: las del bloque de Pol ese día (2 h)
 igualFrac(C.resolver({ fecha: '2026-10-13', etiqueta: 'PROJ' }).B, { DSERVIDOR: 8 / 7, CTR: 6 / 7 }, 'PROJ sin horas');
 // PROJ el jueves → Álvaro; el viernes → Ermengol

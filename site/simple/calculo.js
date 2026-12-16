@@ -4,8 +4,9 @@
    Una falta es un objeto { fecha: 'AAAA-MM-DD', hora?: 'HH:MM', etiqueta?: 'E.CLI'…, horas?: n,
    retraso?: true, justificada?: true, vaga?: true }. Justificadas y vaga cuentan igual que una falta.
    Cada falta se cuenta dos veces:
-   - A (iEduca y hoja tal cual): el módulo de la etiqueta (o la del horario, si no trae). PROJ →
-     las horas de ese profe esa semana, repartidas entre sus módulos según la hoja. Totales: la hoja.
+   - A (iEduca y hoja tal cual): el módulo de la etiqueta (o la del horario, si no trae). PROJ → el
+     reparto del autor (Pol: mitad CTR, mitad E.SER; Álvaro: E.CLI; Ermengol: DAW), salvo las semanas
+     en que la hoja da a ese profe horas de PROJECTE, que siguen la hoja. Totales: la hoja.
    - B (hoja con semanas de proyecto): igual que el reparto por profe, pero en las semanas verdes
      todo va a PROJECTE (menos IPO II). Totales: la hoja con esas semanas pasadas a PROJECTE.
    Cada cuenta tiene sus totales; se enseña el margen más bajo de las dos. */
@@ -85,9 +86,21 @@
   function destinoA(fecha, bloque, etiqueta) {
     const e = etiqueta || bloque.etiqueta;
     if (e === 'TUT') return {};
+    const t = trimestre(fecha), s = semana(fecha);
+    if (e === 'PROJ') {
+      // la hoja da horas de PROJECTE a ese profe esa semana (semanas 10, 17, 18 y las azules): se sigue la hoja
+      const reparto = D.projReparto[bloque.profe];
+      if (!s || !reparto || (D.projectePorProfe[s] || {})[bloque.profe]) return destinoHoja(fecha, bloque);
+      // un módulo sin horas en el trimestre no puede recibir la falta: su parte va como en la hoja
+      const out = {}, hoja = destinoHoja(fecha, bloque);
+      Object.keys(reparto).forEach((m) => {
+        const add = totales(t)[m] ? { [m]: 1 } : hoja;
+        Object.keys(add).forEach((k) => { out[k] = (out[k] || 0) + add[k] * reparto[m]; });
+      });
+      return out;
+    }
     const m = D.etiquetas[e];
     if (!m) return destinoHoja(fecha, bloque);
-    const t = trimestre(fecha);
     if (m !== D.IPO && t && !totales(t)[m]) return destinoHoja(fecha, bloque);
     return { [m]: 1 };
   }
@@ -267,6 +280,6 @@
     return { color: c, modulo: peor.modulo, margen: peor.margen, clases: libres.length, filas };
   }
 
-  const api = { diaSemana, lunesDe, sumaDias, festivo, hayClase, clasesDia, estadoHora, pendientes, diasClase, proximaClase, diasSinContestar, semana, trimestre, trimestreDe, bloquesDia, horasProfe, esProyecto, destinoHoja, destino, destinoA, resolver, totales, resumen, color, semaforo };
+  const api = { diaSemana, lunesDe, sumaDias, festivo, profeDeFalta, hayClase, clasesDia, estadoHora, pendientes, diasClase, proximaClase, diasSinContestar, semana, trimestre, trimestreDe, bloquesDia, horasProfe, esProyecto, destinoHoja, destino, destinoA, resolver, totales, resumen, color, semaforo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NVCalculo = api;
 })(this);

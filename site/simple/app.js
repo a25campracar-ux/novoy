@@ -3,7 +3,7 @@
    que no se guardan. Para probar otro día: ?hoy=AAAA-MM-DD en la dirección. */
 (function () {
   'use strict';
-  const D = window.NVDatos, C = window.NVCalculo;
+  const D = window.NVDatos, C = window.NVCalculo, K = window.NVComprobar;
   const CLAVE = 'nv.simple';
 
   // --- faltas de ejemplo (inventadas, no son de nadie)
@@ -32,23 +32,25 @@
   let abierto = null;        // módulo desplegado en Módulos
   let diaAbierto = null;     // día sin contestar desplegado en Hoy («Falté a…»)
   let simDia = null;         // día elegido en «Simular»
+  let lectura = null;        // lista de iEduca leída y aún sin usar: { faltas, dudosas, resumen }
+  let pegarAMano = false;    // el portapapeles no se pudo leer: se enseña el cuadro de texto
   let deshacer = null, temporizador = null;
 
   // estado: faltas, fui (horas a las que fue: 'AAAA-MM-DD HH:MM'), sinClase (días sin clase), ejemplo
   function cargar() {
     try {
       const d = JSON.parse(localStorage.getItem(CLAVE));
-      if (d && Array.isArray(d.faltas)) return { faltas: d.faltas, fui: d.fui || [], sinClase: d.sinClase || [], ejemplo: false };
+      if (d && Array.isArray(d.faltas)) return { faltas: d.faltas, fui: d.fui || [], sinClase: d.sinClase || [], comprobado: d.comprobado || null, ejemplo: false };
     } catch (e) { /* datos rotos: se empieza de cero */ }
-    return { faltas: EJEMPLO.map(conId), fui: [], sinClase: [], ejemplo: true };
+    return { faltas: EJEMPLO.map(conId), fui: [], sinClase: [], comprobado: null, ejemplo: true };
   }
   function guardar() {
     try {
       if (estado.ejemplo) localStorage.removeItem(CLAVE); // el ejemplo nunca se guarda
-      else localStorage.setItem(CLAVE, JSON.stringify({ v: 1, faltas: estado.faltas, fui: estado.fui, sinClase: estado.sinClase }));
+      else localStorage.setItem(CLAVE, JSON.stringify({ v: 1, faltas: estado.faltas, fui: estado.fui, sinClase: estado.sinClase, comprobado: estado.comprobado }));
     } catch (e) { /* sin espacio o modo privado */ }
   }
-  const copia = (e) => ({ faltas: e.faltas.map((f) => Object.assign({}, f)), fui: e.fui.slice(), sinClase: e.sinClase.slice(), ejemplo: e.ejemplo });
+  const copia = (e) => ({ faltas: e.faltas.map((f) => Object.assign({}, f)), fui: e.fui.slice(), sinClase: e.sinClase.slice(), comprobado: e.comprobado, ejemplo: e.ejemplo });
 
   // --- fechas y números
   const pad = (n) => String(n).padStart(2, '0');
@@ -94,7 +96,7 @@
     });
     if (p === 'modulos') pintarModulos();
     else if (p === 'hoy') pintarHoy();
-    else vista.innerHTML = '<h1>Comprobar</h1><p class="pronto suave">Pegar la lista de iEduca llega más adelante.</p>';
+    else pintarComprobar();
   }
 
   // --- Hoy
@@ -112,6 +114,10 @@
       const p = C.proximaClase(f, estado.sinClase), fest = C.festivo(f);
       html += '<div class="semaforo nada"><b>Hoy no hay clase</b>' + (fest ? '<span>' + esc(fest) + '</span>' : '') +
         '<span>' + (p ? 'Próxima clase: ' + fechaLarga(p) : 'El curso ha terminado') + '</span></div>';
+    }
+    const dc = K.diasDesde(estado.comprobado, f);
+    if (!estado.ejemplo && (dc === null || dc > 35)) {
+      html += '<a class="recordatorio" href="#comprobar">' + (dc === null ? 'Aún no has comprobado con iEduca' : 'Hace ' + dc + ' días que no compruebas con iEduca') + ' →</a>';
     }
     const sin = C.diasSinContestar(f, estado.faltas, estado.fui, estado.sinClase);
     if (sin.length) html += '<h2>Sin contestar</h2>' + sin.map(preguntaHtml).join('');
@@ -236,6 +242,75 @@
     }
   };
 
+  // --- Comprobar
+  function pintarComprobar() {
+    const f = hoy(), dc = K.diasDesde(estado.comprobado, f);
+    let html = '<h1>Comprobar</h1><p class="suave">' + (dc === null ? 'Aún no has comprobado con iEduca.' :
+      dc === 0 ? 'Comprobado hoy.' : 'Comprobado hace ' + dc + (dc === 1 ? ' día.' : ' días.')) + '</p>';
+    if (!lectura) {
+      html += '<button type="button" class="pegar" data-accion-c="pegar">Pegar lista de iEduca</button>' +
+        '<p class="suave pequeno">En iEduca, abre tus faltas, selecciona toda la lista y cópiala. Luego toca el botón.</p>';
+      html += '<details' + (pegarAMano ? ' open' : '') + '><summary>Pegarla a mano</summary>' +
+        '<textarea id="texto" rows="6" placeholder="Pega aquí la lista de iEduca"></textarea>' +
+        '<button type="button" class="secundario" data-accion-c="leer">Leer</button></details>';
+    } else {
+      const r = lectura.resumen;
+      if (!lectura.faltas.length) {
+        html += '<div class="nota">No he encontrado faltas en lo que has pegado.' + (lectura.dudosas.length ? ' Hay ' + lectura.dudosas.length + ' líneas que no entiendo (abajo).' : '') + '</div>';
+      } else {
+        html += '<div class="resumen"><p><b>' + r.total + '</b> faltas en iEduca</p><p><b>' + r.nuevas + '</b> nuevas</p>' +
+          '<p><b>' + r.justificar + '</b> que no tenías como justificadas</p><p><b>' + r.soloMias + '</b> que tenías y iEduca no tiene</p></div>' +
+          '<p class="suave pequeno">Lo que has apuntado después del ' + fechaLarga(r.ultima) + ' se queda: iEduca aún no lo tiene.</p>' +
+          '<button type="button" class="pegar" data-accion-c="usar">Usar la lista de iEduca</button>';
+      }
+      if (lectura.dudosas.length) {
+        html += '<h2>No se cuentan (' + lectura.dudosas.length + ')</h2><ul class="dudosas">' + lectura.dudosas.map((d) =>
+          '<li><b>' + esc(d.motivo) + '</b><small>' + esc(d.linea) + '</small></li>').join('') + '</ul>';
+      }
+      html += '<button type="button" class="secundario" data-accion-c="cancelar">Cancelar</button>';
+    }
+    html += '<details class="atajo"><summary>Atajo de iPhone: de iEduca a NoVoy en 3 toques</summary><ol>' +
+      '<li>En la app <b>Atajos</b>, crea uno nuevo llamado «Pasar a NoVoy».</li>' +
+      '<li>En sus ajustes, activa <b>Mostrar en hoja para compartir</b> y que reciba <b>páginas web de Safari</b>.</li>' +
+      '<li>Añade la acción <b>Ejecutar JavaScript en página web</b> con: <code>completion(document.body.innerText)</code></li>' +
+      '<li>Añade <b>Copiar al portapapeles</b>.</li>' +
+      '<li>Añade <b>Abrir URL</b>: <code>' + esc(location.origin + location.pathname) + '#comprobar</code></li>' +
+      '</ol><p class="suave pequeno">Uso: en iEduca (en Safari), Compartir → «Pasar a NoVoy» → «Pegar lista de iEduca». ' +
+      'Si no sale ninguna falta, iEduca tiene la lista dentro de un marco: selecciona todo, copia y pega.</p></details>';
+    vista.innerHTML = html;
+  }
+
+  function leerLista(texto) {
+    const l = K.leer(texto, hoy());
+    lectura = { faltas: l.faltas, dudosas: l.dudosas, resumen: K.comparar(l.faltas, estado.ejemplo ? [] : estado.faltas) };
+    pegarAMano = false;
+    pintar();
+  }
+  async function pegar() {
+    try {
+      const t = navigator.clipboard && await navigator.clipboard.readText();
+      if (t && t.trim()) return leerLista(t);
+      avisar('El portapapeles está vacío: copia la lista de iEduca', null);
+    } catch (e) {
+      avisar('No puedo leer el portapapeles: pégala a mano', null);
+    }
+    pegarAMano = true;
+    pintar();
+    const ta = document.getElementById('texto'); if (ta) ta.focus();
+  }
+  const ACCIONES_C = {
+    pegar,
+    leer: () => { const ta = document.getElementById('texto'); if (ta && ta.value.trim()) leerLista(ta.value); },
+    cancelar: () => { lectura = null; pintar(); },
+    usar: () => {
+      const l = lectura; lectura = null;
+      cambiar('Faltas cambiadas por las de iEduca', () => {
+        estado.faltas = K.aplicar(l.faltas, estado.faltas).map((f) => (f.id ? f : conId(f)));
+        estado.comprobado = hoy();
+      }, true);
+    }
+  };
+
   // --- Módulos
   function pintarModulos() {
     const actual = trimestreActual(), t = trimestreVisto || actual;
@@ -293,7 +368,7 @@
   function cambiar(texto, fn, real) {
     const antes = copia(estado);
     if (real && estado.ejemplo) {
-      estado = { faltas: [], fui: [], sinClase: [], ejemplo: false };
+      estado = { faltas: [], fui: [], sinClase: [], comprobado: null, ejemplo: false };
       texto += ' · ejemplo quitado';
     }
     fn();
@@ -304,7 +379,7 @@
   function avisar(texto, alDeshacer) {
     const el = document.getElementById('aviso');
     deshacer = alDeshacer;
-    el.innerHTML = '<span>' + esc(texto) + '</span><button type="button" data-deshacer>Deshacer</button>';
+    el.innerHTML = '<span>' + esc(texto) + '</span>' + (alDeshacer ? '<button type="button" data-deshacer>Deshacer</button>' : '');
     el.hidden = false;
     clearTimeout(temporizador);
     temporizador = setTimeout(() => { el.hidden = true; deshacer = null; }, 6000);
@@ -313,6 +388,7 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.accionC) { ACCIONES_C[b.dataset.accionC](); return; }
     const acc = b.dataset.accion;
     if (acc === 'abrir') { diaAbierto = diaAbierto === b.dataset.fecha ? null : b.dataset.fecha; pintar(); return; }
     if (acc === 'sim') { simDia = simDia === b.dataset.fecha ? null : b.dataset.fecha; pintar(); return; }
@@ -344,4 +420,5 @@
   });
   window.addEventListener('hashchange', pintar);
   pintar();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
