@@ -91,7 +91,7 @@
   }
   function pintar() {
     const p = pestana();
-    document.querySelectorAll('.pestanas a').forEach((a) => {
+    document.querySelectorAll('nav a').forEach((a) => {
       if (a.dataset.pestana === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     if (p === 'modulos') pintarModulos();
@@ -99,25 +99,69 @@
     else pintarComprobar();
   }
 
+  // --- semáforo con cara (el mismo de la v1)
+  const PAL = {
+    verde: { a: '#B8F7DC', b: '#34D399', c: '#0E9F68', halo: '#2FE59B' },
+    amarillo: { a: '#FFE9A6', b: '#F7BC3F', c: '#CF8508', halo: '#FFC948' },
+    rojo: { a: '#FFB8B8', b: '#F06464', c: '#B92D2D', halo: '#FF6B6B' }
+  };
+  function mascot(st) {
+    const P = PAL[st], idx = { rojo: 0, amarillo: 1, verde: 2 }[st], CY = [42, 100, 158], cy = CY[idx], X = 80;
+    const arm = (side) => {
+      const m = side === 'l' ? 1 : -1, sx = 34, sy = 104, ex = { verde: 10, amarillo: 12, rojo: 24 }[st], ey = { verde: 66, amarillo: 112, rojo: 56 }[st];
+      const px = (x) => (m === 1 ? x : 160 - x);
+      return '<g class="m-arm ' + side + '" style="transform-origin:' + px(sx) + 'px ' + sy + 'px"><path d="M' + px(sx) + ' ' + sy + 'Q' + px(14) + ' ' + (sy + 6) + ' ' + px(ex) + ' ' + (ey + 8) + '" stroke="#334155" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+        '<g transform="translate(' + px(ex) + ' ' + ey + ')"><circle cx="-3.6" cy="-8" r="3.4" fill="#fff" stroke="#CBD5E1" stroke-width="1.2"/><circle cx="3.6" cy="-8" r="3.4" fill="#fff" stroke="#CBD5E1" stroke-width="1.2"/><circle r="9.6" fill="#fff" stroke="#CBD5E1" stroke-width="1.4"/></g></g>';
+    };
+    const lamps = CY.map((y, i) => {
+      const on = i === idx, hood = (sx) => '<path d="M' + (sx < 80 ? 34 : 126) + ' ' + (y - 23) + 'l' + (sx < 80 ? -12 : 12) + ' 5v36l' + (sx < 80 ? 12 : -12) + '-5z" fill="#2B3748"/>' + (on ? '<path d="M' + (sx < 80 ? 34 : 126) + ' ' + (y - 23) + 'l' + (sx < 80 ? -12 : 12) + ' 5v36l' + (sx < 80 ? 12 : -12) + '-5z" fill="' + P.b + '" opacity=".32"/>' : '');
+      return hood(0) + hood(160) + '<circle cx="' + X + '" cy="' + y + '" r="33" fill="#111827"/>' +
+        (on ? '<circle class="m-halo" cx="' + X + '" cy="' + y + '" r="38" fill="' + P.halo + '" filter="url(#b-' + st + ')"/><circle cx="' + X + '" cy="' + y + '" r="28.5" fill="url(#g-' + st + ')"/><ellipse cx="' + (X - 9) + '" cy="' + (y - 14) + '" rx="9" ry="4.4" fill="#fff" opacity=".38" transform="rotate(-24 ' + (X - 9) + ' ' + (y - 14) + ')"/>'
+          : '<circle cx="' + X + '" cy="' + y + '" r="28.5" fill="#2A3647"/><ellipse cx="' + (X - 9) + '" cy="' + (y - 14) + '" rx="8" ry="3.6" fill="#fff" opacity=".07" transform="rotate(-24 ' + (X - 9) + ' ' + (y - 14) + ')"/>');
+    }).join('');
+    const eye = (x) => '<g transform="translate(' + x + ' 0)"><g class="eye"><ellipse rx="5.8" ry="9.4" fill="#0B0F14"/><path d="M-3.7-5.6q-1.6 4.2-.2 8.6 1.8-1.2 2.4-3.6l-1.8-.2 1.9-1.1q-.3-2.1-2.3-3.7z" fill="#fff"/></g>' +
+            '</g>';
+    const brows = st === 'amarillo' ? '<path d="M-17-17q5-4 9-1.5" stroke="#0B0F14" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6-19q5-3.4 10 1.2" stroke="#0B0F14" stroke-width="2" stroke-linecap="round" fill="none"/>' :
+      st === 'rojo' ? '<path d="M-17-14l11-4M17-14l-11-4" stroke="#0B0F14" stroke-width="2.4" stroke-linecap="round"/>' : '';
+    const lines = st === 'amarillo' ? '<g class="m-lines" stroke="#0B0F14" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M-22 -2q-2 5 0 10M-26 1q-1.6 4 0 7"/><path d="M22 -2q2 5 0 10M26 1q1.6 4 0 7"/></g>' : '';
+    return '<svg class="mascot m-' + st + '" viewBox="0 0 160 244" role="img" aria-label="Semáforo en ' + { verde: 'verde', amarillo: 'ámbar', rojo: 'rojo' }[st] + '">' +
+      '<defs><radialGradient id="g-' + st + '" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="' + P.a + '"/><stop offset=".55" stop-color="' + P.b + '"/><stop offset="1" stop-color="' + P.c + '"/></radialGradient><filter id="b-' + st + '" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
+      '<g class="m-body">' + arm('l') + arm('r') + '<ellipse cx="80" cy="232" rx="42" ry="8" fill="#1F2937"/><rect x="73" y="190" width="14" height="42" rx="4" fill="#334155"/>' +
+      '<rect x="34" y="6" width="92" height="188" rx="28" fill="#1F2937" stroke="#0F172A" stroke-width="2.5"/>' + lamps +
+      '<g transform="translate(' + X + ' ' + cy + ') scale(1.3)"><g class="m-eyes">' + eye(-10.5) + eye(10.5) + brows + lines + '</g></g></g></svg>';
+  }
+  const tono = (c) => (c === 'ambar' ? 'amarillo' : c);
+  const TRIM = ['1r trimestre', '2n trimestre', '3r trimestre'];
+  const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function cabecera(f, t) {
+    return '<div class="top"><span class="date">' + mayus(fechaLarga(f)) + '</span>' + (t ? '<span class="chip">' + TRIM[t - 1] + '</span>' : '') + '</div>';
+  }
+  function veredicto(color, titulo, texto, mini) {
+    return '<div class="verdict ' + (mini ? 'mini ' : '') + color + '" role="status">' + (mini ? '' : mascot(color)) +
+      '<div>' + (mini ? '' : '<span class="who">NoVoy dice</span>') + '<b>' + titulo + '</b>' + (texto ? '<p>' + texto + '</p>' : '') + '</div></div>';
+  }
+  const ejemploHtml = () => '<div class="card soft"><b>Faltas de ejemplo.</b> <span class="muted">Se borran al apuntar tu primer día.</span></div>';
+
   // --- Hoy
   const BANDERA = { verde: 'Puedes faltar', ambar: 'Mejor no', rojo: 'Hoy no' };
   const BANDERA_SIM = { verde: 'Puedes faltar', ambar: 'Mejor no', rojo: 'Ese día no' };
 
   function pintarHoy() {
     const f = hoy();
-    let html = '<h1>Hoy <span class="fecha">' + fechaLarga(f) + '</span></h1>';
-    if (estado.ejemplo) html += '<p class="ejemplo"><b>Faltas de ejemplo.</b> Se quitan al apuntar tu primer día.</p>';
+    let html = cabecera(f, trimestreActual());
     if (C.hayClase(f, estado.sinClase)) {
       html += semaforoHtml(f, BANDERA);
-      html += diaHtml(f);
+      if (estado.ejemplo) html += ejemploHtml();
+      html += '<h2>Clases de hoy</h2>' + diaHtml(f);
     } else {
       const p = C.proximaClase(f, estado.sinClase), fest = C.festivo(f);
-      html += '<div class="semaforo nada"><b>Hoy no hay clase</b>' + (fest ? '<span>' + esc(fest) + '</span>' : '') +
-        '<span>' + (p ? 'Próxima clase: ' + fechaLarga(p) : 'El curso ha terminado') + '</span></div>';
+      html += veredicto('verde', 'Día libre', (fest ? esc(fest) + '. ' : '') + (p ? 'Vuelves el ' + fechaLarga(p) + '.' : 'El curso ha terminado.'));
+      if (estado.ejemplo) html += ejemploHtml();
     }
     const dc = K.diasDesde(estado.comprobado, f);
     if (!estado.ejemplo && (dc === null || dc > 35)) {
-      html += '<a class="recordatorio" href="#comprobar">' + (dc === null ? 'Aún no has comprobado con iEduca' : 'Hace ' + dc + ' días que no compruebas con iEduca') + ' →</a>';
+      html += '<a class="card warn row" href="#comprobar" style="text-decoration:none;color:inherit"><span class="grow"><b>Compara con iEduca</b><br><span class="muted">' +
+        (dc === null ? 'Aún no lo has hecho' : 'Hace ' + dc + ' días') + '</span></span><span aria-hidden="true">→</span></a>';
     }
     const sin = C.diasSinContestar(f, estado.faltas, estado.fui, estado.sinClase);
     if (sin.length) html += '<h2>Sin contestar</h2>' + sin.map(preguntaHtml).join('');
@@ -125,24 +169,23 @@
     vista.innerHTML = html;
   }
 
-  function semaforoHtml(fecha, textos) {
+  function semaforoHtml(fecha, textos, mini) {
     const s = C.semaforo(fecha, estado.faltas, estado.fui);
     if (s.color === null) return '';
-    if (!s.clases) return '<div class="semaforo hecho"><b>Hoy ya está apuntado</b></div>';
+    if (!s.clases) return veredicto('verde', 'Apuntado', 'Ya has contestado todas las clases.', mini);
     const parcial = s.clases < C.clasesDia(fecha).reduce((a, c) => a + c.horas.length, 0);
     let sub = '';
-    if (s.modulo) sub = esc(s.modulo) + (s.margen < 0 ? ': te pasarías ' + horas(arriba(-s.margen)) : ': te quedarían ' + horas(abajo(s.margen)));
-    return '<div class="semaforo ' + s.color + '" role="status"><b>' + textos[s.color] + '</b>' +
-      (sub ? '<span>' + sub + '</span>' : '') + (parcial ? '<span class="pequeno">si faltas a lo que queda</span>' : '') + '</div>';
+    if (s.modulo) sub = '<strong>' + esc(s.modulo) + '</strong>: ' + (s.margen < 0 ? 'te pasarías ' + horas(arriba(-s.margen)) : 'te quedarían ' + horas(abajo(s.margen)));
+    if (parcial) sub += ' si faltas a lo que queda';
+    return veredicto(tono(s.color), textos[s.color], sub, mini);
   }
 
   const estados = (fecha, c) => c.horas.map((h) => C.estadoHora(fecha, h, estado.faltas, estado.fui));
 
   function diaHtml(fecha) {
-    const clases = C.clasesDia(fecha);
     const quedan = C.pendientes(fecha, estado.faltas, estado.fui).length > 0;
-    return (!quedan ? '' : '<button type="button" class="todo-dia" data-accion="todo" data-fecha="' + fecha + '">Falté todo el día</button>') +
-      '<ul class="clases">' + clases.map((c) => tarjeta(fecha, c)).join('') + '</ul>';
+    return C.clasesDia(fecha).map((c) => tarjeta(fecha, c)).join('') +
+      (quedan ? '<button type="button" class="btn wide all-day" data-accion="todo" data-fecha="' + fecha + '">Falté todo el día</button>' : '');
   }
 
   /** Módulo al que cuenta sobre todo una clase y su margen ahora mismo. */
@@ -157,48 +200,47 @@
   function tarjeta(fecha, c) {
     const est = estados(fecha, c);
     const datos = 'data-fecha="' + fecha + '" data-horas="' + c.horas.join(',') + '"';
-    const cab = '<div class="clase-cab"><span class="clase-nombre">' + esc(c.etiqueta) + '</span><span class="suave pequeno">' +
-      c.desde + '–' + c.hasta + (c.profe ? ' · ' + esc(c.profe) : '') + '</span></div>';
-    let cuerpo;
+    const cab = '<div class="grow"><div class="name">' + esc(c.etiqueta) + '</div><div class="sub">' +
+      c.desde + '–' + c.hasta + (c.profe ? ' · ' + esc(c.profe) : '') + '</div></div>';
+    const cambiar = '<button type="button" class="btn ghost small" data-accion="limpiar" ' + datos + '>Cambiar</button>';
+    let html;
     if (est.every((e) => e === null)) {
-      cuerpo = '<div class="botones"><button type="button" class="fui" data-accion="fui" ' + datos + '>Fui</button>' +
-        '<button type="button" class="falte" data-accion="falte" ' + datos + '>Falté</button></div>';
+      html = '<div class="row">' + cab + '</div><div class="btns"><button type="button" class="btn go" data-accion="fui" ' + datos + '>Fui</button>' +
+        '<button type="button" class="btn stop" data-accion="falte" ' + datos + '>Falté</button></div>';
     } else if (est.every((e) => e === 'fui')) {
-      cuerpo = '<div class="hecho-fila"><span class="ok">✓ Fui</span><span class="suave pequeno">' + margenClase(fecha, c) + '</span>' +
-        '<button type="button" class="enlace" data-accion="limpiar" ' + datos + '>Cambiar</button></div>';
+      html = '<div class="row">' + cab + '<span class="estado ok">Fui</span>' + cambiar + '</div><div class="meta">' + margenClase(fecha, c) + '</div>';
     } else {
       const tarde = est[0] === 'retraso';
       const faltasClase = estado.faltas.filter((f) => f.fecha === fecha && c.horas.includes(f.hora) && !f.retraso);
       const justif = faltasClase.length > 0 && faltasClase.every((f) => f.justificada);
-      const chips = c.horas.length > 1 ? '<div class="chips" role="group" aria-label="Horas">' + c.horas.map((h, i) =>
-        '<button type="button" data-accion="hora" data-fecha="' + fecha + '" data-hora="' + h + '" aria-pressed="' + (est[i] === 'falta' || est[i] === 'retraso') + '">' +
-        h + (est[i] === 'retraso' ? ' · tarde' : est[i] === 'falta' ? ' · falté' : est[i] === 'fui' ? ' · fui' : '') + '</button>').join('') + '</div>' : '';
-      cuerpo = '<div class="hecho-fila"><span class="mal">' + (tarde ? 'Llegué tarde' : 'Falté') + '</span>' +
-        '<button type="button" class="enlace" data-accion="limpiar" ' + datos + '>Cambiar</button></div>' + chips +
-        '<div class="opciones"><button type="button" data-accion="tarde" ' + datos + ' aria-pressed="' + tarde + '">Llegué tarde</button>' +
-        (faltasClase.length ? '<button type="button" data-accion="justif" ' + datos + ' aria-pressed="' + justif + '">Tengo justificante</button>' : '') + '</div>';
+      const chips = c.horas.length > 1 ? '<div class="horas" role="group" aria-label="Horas">' + c.horas.map((h, i) =>
+        '<button type="button" class="btn small" data-accion="hora" data-fecha="' + fecha + '" data-hora="' + h + '" aria-pressed="' + (est[i] === 'falta' || est[i] === 'retraso') + '">' +
+        h + (est[i] === 'retraso' ? ' tarde' : est[i] === 'falta' ? ' falté' : est[i] === 'fui' ? ' fui' : '') + '</button>').join('') + '</div>' : '';
+      html = '<div class="row">' + cab + '<span class="estado mal">' + (tarde ? 'Tarde' : 'Falté') + '</span>' + cambiar + '</div>' + chips +
+        '<div class="btns"><button type="button" class="btn small" data-accion="tarde" ' + datos + ' aria-pressed="' + tarde + '">Llegué tarde</button>' +
+        (faltasClase.length ? '<button type="button" class="btn small" data-accion="justif" ' + datos + ' aria-pressed="' + justif + '">Justificada</button>' : '') + '</div>';
     }
-    return '<li class="clase">' + cab + cuerpo + '</li>';
+    return '<div class="card clase">' + html + '</div>';
   }
 
   function preguntaHtml(d) {
     const abiertoD = diaAbierto === d;
-    return '<div class="pregunta"><p>El <b>' + fechaLarga(d) + '</b>, ¿fuiste a todo?</p>' +
-      '<div class="botones"><button type="button" class="fui" data-accion="sitodo" data-fecha="' + d + '">Sí</button>' +
-      '<button type="button" class="falte" data-accion="abrir" data-fecha="' + d + '" aria-expanded="' + abiertoD + '">Falté a…</button></div>' +
-      (abiertoD ? diaHtml(d) : '') +
-      '<button type="button" class="enlace" data-accion="sinclase" data-fecha="' + d + '">No hubo clase</button></div>';
+    return '<div class="card"><div class="name">' + mayus(fechaLarga(d)) + '</div><div class="sub">¿Fuiste a todo?</div>' +
+      '<div class="btns"><button type="button" class="btn go" data-accion="sitodo" data-fecha="' + d + '">Sí</button>' +
+      '<button type="button" class="btn stop" data-accion="abrir" data-fecha="' + d + '" aria-expanded="' + abiertoD + '">Falté a…</button>' +
+      '<button type="button" class="btn ghost" data-accion="sinclase" data-fecha="' + d + '">No hubo clase</button></div>' +
+      (abiertoD ? diaHtml(d) : '') + '</div>';
   }
 
   function simularHtml(f) {
     const dias = C.diasClase(f, 15, estado.sinClase);
     if (!dias.length) return '';
     if (simDia && !dias.includes(simDia)) simDia = null;
-    return '<h2>Simular</h2><p class="suave pequeno">¿Y si falto ese día entero? No se apunta nada.</p>' +
+    return '<h2>¿Y si falto todo un día?</h2>' +
       '<div class="dias" role="group" aria-label="Días">' + dias.map((d) =>
         '<button type="button" data-accion="sim" data-fecha="' + d + '" aria-pressed="' + (simDia === d) + '"><small>' + DIAS[C.diaSemana(d) - 1] +
         '</small><b>' + +d.slice(8, 10) + '</b><small>' + MESES[+d.slice(5, 7) - 1] + '</small></button>').join('') + '</div>' +
-      (simDia ? '<p class="sim-titulo">' + fechaLarga(simDia) + '</p>' + semaforoHtml(simDia, BANDERA_SIM) : '');
+      (simDia ? semaforoHtml(simDia, BANDERA_SIM, true) : '<p class="muted">Toca un día. No se apunta nada.</p>');
   }
 
   // --- toques: cada uno cambia horas de un día
@@ -245,38 +287,36 @@
   // --- Comprobar
   function pintarComprobar() {
     const f = hoy(), dc = K.diasDesde(estado.comprobado, f);
-    let html = '<h1>Comprobar</h1><p class="suave">' + (dc === null ? 'Aún no has comprobado con iEduca.' :
-      dc === 0 ? 'Comprobado hoy.' : 'Comprobado hace ' + dc + (dc === 1 ? ' día.' : ' días.')) + '</p>';
+    let html = '<div class="top"><h1>Comprobar</h1><span class="chip">' + (dc === null ? 'nunca' : dc === 0 ? 'hoy' : 'hace ' + dc + (dc === 1 ? ' día' : ' días')) + '</span></div>';
     if (!lectura) {
-      html += '<button type="button" class="pegar" data-accion-c="pegar">Pegar lista de iEduca</button>' +
-        '<p class="suave pequeno">En iEduca, abre tus faltas, selecciona toda la lista y cópiala. Luego toca el botón.</p>';
-      html += '<details' + (pegarAMano ? ' open' : '') + '><summary>Pegarla a mano</summary>' +
-        '<textarea id="texto" rows="6" placeholder="Pega aquí la lista de iEduca"></textarea>' +
-        '<button type="button" class="secundario" data-accion-c="leer">Leer</button></details>';
+      html += '<div class="card"><b>Copia tus faltas de iEduca</b><p class="muted" style="margin-top:4px">Selecciona toda la lista, cópiala y toca el botón.</p>' +
+        '<div class="btns"><button type="button" class="btn primary" data-accion-c="pegar">Pegar lista</button></div>' +
+        '<details' + (pegarAMano ? ' open' : '') + '><summary>Pegar a mano</summary>' +
+        '<textarea id="texto" rows="6" placeholder="Pega aquí la lista"></textarea>' +
+        '<div class="btns"><button type="button" class="btn" data-accion-c="leer">Leer</button></div></details></div>';
     } else {
       const r = lectura.resumen;
       if (!lectura.faltas.length) {
-        html += '<div class="nota">No he encontrado faltas en lo que has pegado.' + (lectura.dudosas.length ? ' Hay ' + lectura.dudosas.length + ' líneas que no entiendo (abajo).' : '') + '</div>';
+        html += '<div class="card warn"><b>No hay faltas en lo que has pegado.</b>' + (lectura.dudosas.length ? '<br><span class="muted">' + lectura.dudosas.length + ' líneas sin entender (abajo).</span>' : '') + '</div>';
       } else {
-        html += '<div class="resumen"><p><b>' + r.total + '</b> faltas en iEduca</p><p><b>' + r.nuevas + '</b> nuevas</p>' +
-          '<p><b>' + r.justificar + '</b> que no tenías como justificadas</p><p><b>' + r.soloMias + '</b> que tenías y iEduca no tiene</p></div>' +
-          '<p class="suave pequeno">Lo que has apuntado después del ' + fechaLarga(r.ultima) + ' se queda: iEduca aún no lo tiene.</p>' +
-          '<button type="button" class="pegar" data-accion-c="usar">Usar la lista de iEduca</button>';
+        const caja = (n, t) => '<div class="card"><span class="big">' + n + '</span><span class="muted">' + t + '</span></div>';
+        html += '<div class="stats">' + caja(r.total, 'en iEduca') + caja(r.nuevas, 'nuevas') + caja(r.justificar, 'pasan a justificadas') + caja(r.soloMias, 'solo tuyas, se quitan') + '</div>' +
+          '<p class="muted" style="margin:10px 2px">Lo apuntado después del ' + fechaLarga(r.ultima) + ' se queda.</p>' +
+          '<button type="button" class="btn primary wide" data-accion-c="usar">Usar la lista de iEduca</button>';
       }
       if (lectura.dudosas.length) {
-        html += '<h2>No se cuentan (' + lectura.dudosas.length + ')</h2><ul class="dudosas">' + lectura.dudosas.map((d) =>
-          '<li><b>' + esc(d.motivo) + '</b><small>' + esc(d.linea) + '</small></li>').join('') + '</ul>';
+        html += '<h2>No se cuentan (' + lectura.dudosas.length + ')</h2><div class="card"><ul class="list" style="border:0;margin:0">' + lectura.dudosas.map((d) =>
+          '<li><span class="grow"><b>' + esc(d.motivo) + '</b><small>' + esc(d.linea) + '</small></span></li>').join('') + '</ul></div>';
       }
-      html += '<button type="button" class="secundario" data-accion-c="cancelar">Cancelar</button>';
+      html += '<div class="btns"><button type="button" class="btn ghost" data-accion-c="cancelar">Cancelar</button></div>';
     }
-    html += '<details class="atajo"><summary>Atajo de iPhone: de iEduca a NoVoy en 3 toques</summary><ol>' +
-      '<li>En la app <b>Atajos</b>, crea uno nuevo llamado «Pasar a NoVoy».</li>' +
-      '<li>En sus ajustes, activa <b>Mostrar en hoja para compartir</b> y que reciba <b>páginas web de Safari</b>.</li>' +
-      '<li>Añade la acción <b>Ejecutar JavaScript en página web</b> con: <code>completion(document.body.innerText)</code></li>' +
-      '<li>Añade <b>Copiar al portapapeles</b>.</li>' +
-      '<li>Añade <b>Abrir URL</b>: <code>' + esc(location.origin + location.pathname) + '#comprobar</code></li>' +
-      '</ol><p class="suave pequeno">Uso: en iEduca (en Safari), Compartir → «Pasar a NoVoy» → «Pegar lista de iEduca». ' +
-      'Si no sale ninguna falta, iEduca tiene la lista dentro de un marco: selecciona todo, copia y pega.</p></details>';
+    html += '<details class="card"><summary>Atajo de iPhone (3 toques)</summary><ol>' +
+      '<li>En <b>Atajos</b>, crea «Pasar a NoVoy».</li>' +
+      '<li>Activa <b>Mostrar en hoja para compartir</b> con <b>páginas web de Safari</b>.</li>' +
+      '<li>Acción <b>Ejecutar JavaScript en página web</b>: <code>completion(document.body.innerText)</code></li>' +
+      '<li>Acción <b>Copiar al portapapeles</b>.</li>' +
+      '<li>Acción <b>Abrir URL</b>: <code>' + esc(location.origin + location.pathname) + '#comprobar</code></li>' +
+      '</ol><p class="muted">En iEduca: Compartir → «Pasar a NoVoy» → «Pegar lista». Si no sale nada, copia y pega a mano.</p></details>';
     vista.innerHTML = html;
   }
 
@@ -315,52 +355,51 @@
   function pintarModulos() {
     const actual = trimestreActual(), t = trimestreVisto || actual;
     const res = C.resumen(estado.faltas, t);
-    let html = '<h1>Módulos</h1>';
-    html += '<div class="trimestres" role="group" aria-label="Trimestre">' + [1, 2, 3].map((n) =>
-      '<button type="button" data-trimestre="' + n + '" aria-pressed="' + (n === t) + '">' + ['1r', '2n', '3r'][n - 1] + ' trimestre' +
-      (n === actual ? '<small>ahora</small>' : '') + '</button>').join('') + '</div>';
-    if (estado.ejemplo) html += '<p class="ejemplo"><b>Faltas de ejemplo.</b> No son reales ni se guardan.</p>';
-    html += '<ul class="modulos">' + res.modulos.map((m) => filaModulo(m, t)).join('') + '</ul>';
+    let html = '<div class="top"><h1>Módulos</h1><span class="chip">límite 25 %</span></div>';
+    html += '<div class="seg" role="group" aria-label="Trimestre">' + [1, 2, 3].map((n) =>
+      '<button type="button" data-trimestre="' + n + '" aria-pressed="' + (n === t) + '"' + (n === actual ? ' class="now" title="ahora"' : '') + '>' + ['1r', '2n', '3r'][n - 1] + ' trim.</button>').join('') + '</div>';
+    if (estado.ejemplo) html += ejemploHtml();
+    html += res.modulos.map((m) => filaModulo(m, t)).join('');
     const notas = [];
-    if (res.sinModulo > 0) notas.push('<b>' + horas(arriba(res.sinModulo)) + ' sin módulo:</b> faltas en horas que la hoja no da a ningún módulo esa semana.');
-    if (res.dudosas.length) notas.push('<b>' + res.dudosas.length + (res.dudosas.length === 1 ? ' falta no se cuenta' : ' faltas no se cuentan') + ':</b> ' + esc(res.dudosas[0].motivo) + '.');
-    if (notas.length) html += '<div class="nota">' + notas.join('<br>') + '</div>';
+    if (res.sinModulo > 0) notas.push('<b>' + horas(arriba(res.sinModulo)) + ' sin módulo</b> (horas que la hoja no asigna esa semana).');
+    if (res.dudosas.length) notas.push('<b>' + res.dudosas.length + (res.dudosas.length === 1 ? ' falta no cuenta' : ' faltas no cuentan') + ':</b> ' + esc(res.dudosas[0].motivo) + '.');
+    if (notas.length) html += '<div class="card warn">' + notas.join('<br>') + '</div>';
     vista.innerHTML = html;
   }
 
   function filaModulo(m, t) {
-    const color = C.color(m.margen, m.limite);
+    const color = tono(C.color(m.margen, m.limite));
     const pasa = m.margen < 0;
-    const quedan = pasa ? '<span class="quedan">te pasas <b>' + horas(arriba(-m.margen)) + '</b></span>'
-      : '<span class="quedan">te quedan <b>' + horas(abajo(m.margen)) + '</b></span>';
-    const ancho = Math.min(100, (m.faltas / m.limite) * 100);
-    const marcas = [];
-    if (m.aproximado) marcas.push('<span class="marca">aproximado</span>');
-    if (m.puedeSerMenos) marcas.push('<span class="marca cuidado">puede ser menos</span>');
+    // la barra llega al 100 % con 1,25 veces el límite; la raya marca el límite
+    const ancho = m.limite > 0 ? Math.min(100, (m.faltas / (m.limite * 1.25)) * 100) : 0;
+    const tags = [];
+    if (m.aproximado) tags.push('<span class="tag">aprox.</span>');
+    if (m.puedeSerMenos && color !== 'verde') tags.push('<span class="tag amarillo">puede ser menos</span>');
     const abiertoAqui = abierto === m.modulo;
-    return '<li class="modulo ' + color + '">' +
-      '<button type="button" class="fila" data-modulo="' + esc(m.modulo) + '" aria-expanded="' + abiertoAqui + '">' +
-      '<span class="fila-arriba"><span class="nombre">' + esc(NOMBRES[m.modulo] || m.modulo) + '</span>' + quedan + '</span>' +
-      '<span class="barra" aria-hidden="true"><i style="width:' + ancho.toFixed(1) + '%"></i></span>' +
-      '<span class="fila-abajo"><span>llevas ' + coma(arriba(m.faltas)) + ' de ' + horas(abajo(m.limite)) + '</span>' +
-      '<span class="pequeno">· ' + Math.round(m.porcentaje * 100) + ' % de ' + m.total + ' h</span>' + marcas.join('') + '</span>' +
-      '</button>' + (abiertoAqui ? listaFaltas(m.modulo, t) : '') + '</li>';
+    return '<div class="card">' +
+      '<button type="button" class="mod" data-modulo="' + esc(m.modulo) + '" aria-expanded="' + abiertoAqui + '" style="background:none;border:0;padding:0">' +
+      '<span class="row"><span class="dot ' + color + '"></span><span class="grow"><span class="name">' + esc(NOMBRES[m.modulo] || m.modulo) + '</span>' +
+      '<span class="sub" style="display:block">llevas ' + coma(arriba(m.faltas)) + ' de ' + horas(abajo(m.limite)) + '</span></span>' +
+      '<span class="num ' + color + '">' + (pasa ? '−' + horas(arriba(-m.margen)) : horas(abajo(m.margen))) + '<small>' + (pasa ? 'te pasas' : 'te quedan') + '</small></span></span>' +
+      '<span class="bar" aria-hidden="true" style="display:block"><i class="' + color + '" style="width:' + ancho.toFixed(1) + '%"></i><s style="left:80%"></s></span>' +
+      (tags.length ? '<span class="meta">' + tags.join('') + '</span>' : '') +
+      '</button>' + (abiertoAqui ? listaFaltas(m.modulo, t) : '') + '</div>';
   }
 
   function listaFaltas(modulo, t) {
     const filas = estado.faltas.map((f) => ({ f, r: C.resolver(f) }))
       .filter(({ r }) => r.trimestre === t && ((r.A[modulo] || 0) > 1e-9 || (r.B[modulo] || 0) > 1e-9))
       .sort((a, b) => (b.f.fecha + (b.f.hora || '')).localeCompare(a.f.fecha + (a.f.hora || '')));
-    if (!filas.length) return '<p class="vacio">Sin faltas este trimestre.</p>';
-    return '<ul class="faltas">' + filas.map(({ f, r }) => {
+    if (!filas.length) return '<p class="muted" style="margin-top:12px">Sin faltas este trimestre.</p>';
+    return '<ul class="list">' + filas.map(({ f, r }) => {
       const bloque = f.hora ? D.horario.find((b) => b.dia === C.diaSemana(f.fecha) && b.hora === f.hora) : null;
       const etiqueta = f.etiqueta || (bloque && bloque.etiqueta) || ETIQUETA[modulo] || '';
       const cuenta = Math.max(r.A[modulo] || 0, r.B[modulo] || 0);
       const detalle = [f.hora || 'sin hora', etiqueta, f.retraso ? 'retraso' : f.vaga ? 'vaga' : '', f.justificada ? 'justificada' : '']
         .filter(Boolean).join(' · ');
-      return '<li><span class="que">' + fechaCorta(f.fecha) + ' · ' + horas(arriba(cuenta)) + '<small>' + esc(detalle) + '</small></span>' +
-        '<button type="button" data-justificar="' + esc(f.id) + '">' + (f.justificada ? 'Quitar justif.' : 'Justificar') + '</button>' +
-        '<button type="button" class="borrar" data-borrar="' + esc(f.id) + '">Borrar</button></li>';
+      return '<li><span class="grow">' + fechaCorta(f.fecha) + ' · ' + horas(arriba(cuenta)) + '<small>' + esc(detalle) + '</small></span>' +
+        '<button type="button" class="btn small" data-justificar="' + esc(f.id) + '" aria-pressed="' + !!f.justificada + '">Justif.</button>' +
+        '<button type="button" class="btn small stop" data-borrar="' + esc(f.id) + '" aria-label="Borrar">✕</button></li>';
     }).join('') + '</ul>';
   }
 
@@ -380,9 +419,9 @@
     const el = document.getElementById('aviso');
     deshacer = alDeshacer;
     el.innerHTML = '<span>' + esc(texto) + '</span>' + (alDeshacer ? '<button type="button" data-deshacer>Deshacer</button>' : '');
-    el.hidden = false;
+    el.classList.add('on');
     clearTimeout(temporizador);
-    temporizador = setTimeout(() => { el.hidden = true; deshacer = null; }, 6000);
+    temporizador = setTimeout(() => { el.classList.remove('on'); deshacer = null; }, 6000);
   }
 
   document.addEventListener('click', (e) => {
@@ -414,7 +453,7 @@
     }
     if (b.hasAttribute('data-deshacer') && deshacer) {
       const fn = deshacer; deshacer = null;
-      document.getElementById('aviso').hidden = true;
+      document.getElementById('aviso').classList.remove('on');
       fn();
     }
   });

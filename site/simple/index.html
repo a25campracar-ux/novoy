@@ -3,24 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>NoVoy · 2º DAW</title>
-  <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+  <title>NoVoy</title>
+  <meta name="description" content="¿Puedes faltar hoy? Lo que te queda en cada módulo.">
+  <meta name="theme-color" content="#F1F5F9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="NoVoy">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+  <style>
+    /* pantalla de arranque: en línea para que salga antes que nada */
+    #splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#F1F5F9;transition:opacity .35s ease,visibility .35s}
+    #splash.out{opacity:0;visibility:hidden}
+    #splash svg{width:74px;height:auto;animation:sp-drop .5s cubic-bezier(.2,1.4,.4,1) both}
+    #splash circle.l{fill:#2A3647}
+    #splash .r{animation:sp-r .9s .15s both}#splash .a{animation:sp-a .9s .15s both}#splash .v{animation:sp-v 1s .15s both}
+    #splash b{font:800 30px/1 Manrope,system-ui,sans-serif;letter-spacing:-.5px;color:#121212;opacity:0;animation:sp-up .45s .55s ease both}
+    #splash b i{font-style:normal;color:#22B573}
+    @media(prefers-color-scheme:dark){#splash{background:#121212}#splash b{color:#F1F5F9}}
+    @keyframes sp-drop{from{transform:translateY(-24px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+    @keyframes sp-up{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+    @keyframes sp-r{0%,30%{fill:#F06464}31%,100%{fill:#2A3647}}
+    @keyframes sp-a{0%,30%{fill:#2A3647}31%,58%{fill:#F7BC3F}59%,100%{fill:#2A3647}}
+    @keyframes sp-v{0%,58%{fill:#2A3647}59%,100%{fill:#34D399}}
+    @media(prefers-reduced-motion:reduce){#splash *{animation:none!important;opacity:1!important}#splash .v{fill:#34D399}}
+  </style>
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+  <div id="splash" aria-hidden="true"><svg viewBox="0 0 92 188"><rect x="2" y="2" width="88" height="184" rx="28" fill="#1F2937" stroke="#0F172A" stroke-width="3"/><circle class="l r" cx="46" cy="38" r="26"/><circle class="l a" cx="46" cy="94" r="26"/><circle class="l v" cx="46" cy="150" r="26"/></svg><b>No<i>Voy</i></b></div>
+  <script>(function(){var s=document.getElementById('splash');try{if(sessionStorage.getItem('nv.sp')){s.remove();return}sessionStorage.setItem('nv.sp','1')}catch(e){}setTimeout(function(){s.classList.add('out');setTimeout(function(){s.remove()},400)},1150)})();</script>
   <main id="vista" aria-live="polite"></main>
-  <div id="aviso" class="aviso-flotante" role="status" hidden></div>
-  <nav class="pestanas" aria-label="Secciones">
-    <a href="#hoy" data-pestana="hoy">Hoy</a>
-    <a href="#modulos" data-pestana="modulos">Módulos</a>
-    <a href="#comprobar" data-pestana="comprobar">Comprobar</a>
+  <div id="aviso" role="status"></div>
+  <nav aria-label="Secciones">
+    <a href="#hoy" data-pestana="hoy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>Hoy</span></a>
+    <a href="#modulos" data-pestana="modulos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-7M12 20V5M18 20v-10"/></svg><span>Módulos</span></a>
+    <a href="#comprobar" data-pestana="comprobar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg><span>Comprobar</span></a>
   </nav>
   <script src="datos.js"></script>
   <script src="calculo.js"></script>
