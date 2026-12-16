@@ -152,9 +152,10 @@ assert.strictEqual(m.aproximado, true); cerca(m.margen, 22 * 0.25 - 1, 'IPO II c
 // una hora marcada CHATBOTS en el 1r (sin horas de CHATBOTS) va a DCLIENT también en A
 igualFrac(C.resolver({ fecha: '2026-10-14', hora: '08:00' }).A, { DCLIENT: 1 }, 'CHATBOTS 1r → A como B');
 
-// --- justificadas y vaga cuentan igual
+// --- las justificadas cuentan igual; la vaga no cuenta (el centro lo cambió)
 m = C.resumen([{ fecha: '2026-10-14', hora: '10:00', justificada: true }, { fecha: '2026-10-14', hora: '11:30', vaga: true }], 1).modulos.find((x) => x.modulo === 'DCLIENT');
-cerca(m.faltas, 2, 'justificada + vaga');
+cerca(m.faltas, 1, 'justificada sí, vaga no');
+assert.strictEqual(C.estadoHora('2026-10-14', '11:30', [{ fecha: '2026-10-14', hora: '11:30', vaga: true }], []), 'falta', 'la hora de vaga queda contestada');
 
 // --- semáforo: con margen sobrado, faltar el martes 13/10 es verde
 let sem = C.semaforo('2026-10-13', []);

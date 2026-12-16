@@ -91,7 +91,7 @@
   const reglas = {
     limite: 0.25,              // 25 % de las horas del módulo en el trimestre
     justificadasCuentan: true, // cuentan igual
-    vagaCuenta: true,          // la huelga cuenta como falta
+    vagaCuenta: false,         // la huelga no cuenta (el centro lo cambió; antes del 16/12/2026 contaba)
     retrasosPorHora: 3,        // 3 retrasos en el mismo módulo = 1 h
     ipoHorasSemana: 2,         // IPO II: 2 h los lunes, total aproximado
     ipoColchon: 1,             // se resta 1 h al margen de IPO II

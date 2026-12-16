@@ -2,7 +2,7 @@
    márgenes y semáforo. Usa datos.js. Pruebas en tests/simple-calculo.test.js.
 
    Una falta es un objeto { fecha: 'AAAA-MM-DD', hora?: 'HH:MM', etiqueta?: 'E.CLI'…, horas?: n,
-   retraso?: true, justificada?: true, vaga?: true }. Justificadas y vaga cuentan igual que una falta.
+   retraso?: true, justificada?: true, vaga?: true }. Las justificadas cuentan igual; la vaga no cuenta.
    Cada falta se cuenta dos veces:
    - A (iEduca y hoja tal cual): el módulo de la etiqueta (o la del horario, si no trae). PROJ → el
      reparto del autor (Pol: mitad CTR, mitad E.SER; Álvaro: E.CLI; Ermengol: DAW), salvo las semanas
@@ -130,6 +130,7 @@
       // sin horas en la lista: las de ese profe ese día (lo seguro)
       horas = f.horas || (mismas.length || delProfe.length || 1);
     }
+    if (f.vaga && !R.vagaCuenta) { out.vaga = true; return out; } // apuntada, pero no suma
     if (f.retraso) horas = 1 / R.retrasosPorHora;
     out.horas = horas;
     out.B = escala(destino(f.fecha, bloque), horas);
